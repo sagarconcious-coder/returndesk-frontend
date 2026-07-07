@@ -1,0 +1,139 @@
+.page { display: flex; flex-direction: column; gap: 1.25rem; }
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+
+  h2 { font-size: 1.1rem; font-weight: 700; color: var(--text); }
+}
+
+.btnPrimary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1rem;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.15s;
+
+  svg { width: 14px; height: 14px; }
+  &:hover { background: var(--primary-dark); }
+}
+
+// Tabs
+.tabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 2px solid var(--border);
+  overflow-x: auto;
+}
+
+.tab {
+  padding: 0.6rem 1.1rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  border: none;
+  background: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+  white-space: nowrap;
+  transition: color 0.15s, border-color 0.15s;
+
+  &:hover { color: var(--text); }
+  &.active {
+    color: var(--primary);
+    border-bottom-color: var(--primary);
+    font-weight: 600;
+  }
+}
+
+// Card / table
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.65rem 1.25rem;
+    background: var(--surface-2);
+    text-align: left;
+    border-bottom: 1px solid var(--border-light);
+  }
+
+  td {
+    padding: 0.8rem 1.25rem;
+    font-size: 0.83rem;
+    color: var(--text);
+    border-bottom: 1px solid var(--border-light);
+    vertical-align: middle;
+  }
+
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface-2); }
+}
+
+.rmaLink {
+  color: var(--primary);
+  font-weight: 500;
+  &:hover { text-decoration: underline; }
+}
+
+.mono { font-family: monospace; font-size: 0.78rem; }
+
+.viewBtn {
+  font-size: 0.78rem;
+  color: var(--primary);
+  font-weight: 500;
+  text-decoration: none;
+  padding: 0.2rem 0.6rem;
+  border-radius: 5px;
+  &:hover { background: var(--primary-light); }
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  border-radius: 20px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &.inProgress       { background: var(--status-progress-bg);   color: var(--status-progress-text); }
+  &.approved         { background: var(--status-approved-bg);   color: var(--status-approved-text); }
+  &.rejected         { background: var(--status-rejected-bg);   color: var(--status-rejected-text); }
+  &.underRepair      { background: var(--status-repair-bg);     color: var(--status-repair-text); }
+  &.completed        { background: var(--status-completed-bg);  color: var(--status-completed-text); }
+  &.pendingApproval  { background: var(--status-pending-bg);    color: var(--status-pending-text); }
+  &.pickup           { background: var(--status-pickup-bg);     color: var(--status-pickup-text); }
+}
+
+.empty {
+  padding: 3rem;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}

@@ -1,0 +1,106 @@
+.page { display: flex; flex-direction: column; gap: 1.25rem; }
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+
+  h2 { font-size: 1.1rem; font-weight: 700; color: var(--text); }
+}
+
+.markAllBtn {
+  font-size: 0.8rem;
+  color: var(--primary);
+  font-weight: 500;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0.3rem 0.6rem;
+  border-radius: 6px;
+  transition: background 0.15s;
+  &:hover { background: var(--primary-light); }
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.notifItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border-light);
+  transition: background 0.15s;
+  cursor: pointer;
+
+  &:last-child { border-bottom: none; }
+  &:hover { background: var(--surface-2); }
+
+  &.unread { background: var(--primary-muted); }
+  &.unread:hover { background: rgba(37,99,235,0.08); }
+}
+
+.notifDot {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  svg { width: 16px; height: 16px; }
+
+  &.green  { background: #dcfce7; color: #15803d; }
+  &.blue   { background: #dbeafe; color: #1d4ed8; }
+  &.orange { background: #fef3c7; color: #d97706; }
+  &.red    { background: #fee2e2; color: #dc2626; }
+}
+
+.notifContent {
+  flex: 1;
+
+  .notifTitle { font-size: 0.875rem; font-weight: 600; color: var(--text); margin-bottom: 0.15rem; }
+  .notifMsg   { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.25rem; }
+  .notifTime  { font-size: 0.75rem; color: var(--text-light); }
+}
+
+.unreadBadge {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+
+.empty {
+  padding: 3rem;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.viewMore {
+  display: flex;
+  justify-content: center;
+  padding: 0.9rem;
+  border-top: 1px solid var(--border-light);
+
+  button {
+    font-size: 0.83rem;
+    color: var(--primary);
+    font-weight: 500;
+    background: none;
+    border: none;
+    cursor: pointer;
+    &:hover { text-decoration: underline; }
+  }
+}

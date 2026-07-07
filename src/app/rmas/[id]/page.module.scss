@@ -1,0 +1,242 @@
+.page { display: flex; flex-direction: column; gap: 1.25rem; }
+
+.topRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.backBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.83rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0.3rem 0;
+  text-decoration: none;
+
+  svg { width: 14px; height: 14px; }
+  &:hover { color: var(--primary); }
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+
+  h2 { font-size: 1.1rem; font-weight: 700; color: var(--text); }
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.65rem;
+  border-radius: 20px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &.inProgress      { background: var(--status-progress-bg);   color: var(--status-progress-text); }
+  &.approved        { background: var(--status-approved-bg);   color: var(--status-approved-text); }
+  &.rejected        { background: var(--status-rejected-bg);   color: var(--status-rejected-text); }
+  &.underRepair     { background: var(--status-repair-bg);     color: var(--status-repair-text); }
+  &.completed       { background: var(--status-completed-bg);  color: var(--status-completed-text); }
+  &.pendingApproval { background: var(--status-pending-bg);    color: var(--status-pending-text); }
+  &.pickup          { background: var(--status-pickup-bg);     color: var(--status-pickup-text); }
+  &.paid            { background: var(--status-approved-bg);   color: var(--status-approved-text); }
+  &.unpaid          { background: var(--status-rejected-bg);   color: var(--status-rejected-text); }
+  &.inTransit       { background: var(--status-pickup-bg);     color: var(--status-pickup-text); }
+}
+
+// Tab nav
+.tabs {
+  display: flex;
+  border-bottom: 2px solid var(--border);
+  overflow-x: auto;
+}
+
+.tab {
+  padding: 0.6rem 1.1rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  border: none;
+  background: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+  white-space: nowrap;
+  transition: color 0.15s, border-color 0.15s;
+
+  &:hover { color: var(--text); }
+  &.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+}
+
+// Card
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border-light);
+
+  h3 { font-size: 0.9rem; font-weight: 600; color: var(--text); }
+}
+
+// Details tab
+.detailsGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  padding: 1.25rem;
+
+  @media (max-width: 680px) { grid-template-columns: 1fr; }
+}
+
+.detailSection {
+  h4 {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.75rem;
+  }
+}
+
+.detailRow {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--border-light);
+  font-size: 0.83rem;
+
+  &:last-child { border-bottom: none; }
+
+  .label { color: var(--text-muted); }
+  .value { color: var(--text); font-weight: 500; text-align: right; }
+}
+
+.metaRow {
+  display: flex;
+  gap: 2rem;
+  padding: 0.85rem 1.25rem;
+  border-top: 1px solid var(--border-light);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  flex-wrap: wrap;
+
+  span strong { color: var(--text); }
+}
+
+// Timeline (Status History)
+.timeline {
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.timelineItem {
+  display: flex;
+  gap: 1rem;
+  position: relative;
+
+  &:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    left: 14px;
+    top: 28px;
+    bottom: 0;
+    width: 2px;
+    background: var(--border);
+  }
+
+  .dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--primary-light);
+    border: 2px solid var(--primary);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 4px;
+
+    svg { width: 12px; height: 12px; color: var(--primary); }
+  }
+
+  .timelineContent {
+    padding-bottom: 1.25rem;
+    flex: 1;
+
+    .tDate { font-size: 0.75rem; color: var(--text-muted); }
+    .tStatus { font-size: 0.875rem; font-weight: 600; color: var(--text); margin: 0.1rem 0; }
+    .tDesc { font-size: 0.82rem; color: var(--text-muted); }
+    .tBy { font-size: 0.75rem; color: var(--text-light); margin-top: 0.15rem; }
+  }
+}
+
+// Table (Shipments / Invoices / Attachments)
+.table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.6rem 1.25rem;
+    background: var(--surface-2);
+    text-align: left;
+    border-bottom: 1px solid var(--border-light);
+  }
+
+  td {
+    padding: 0.75rem 1.25rem;
+    font-size: 0.83rem;
+    color: var(--text);
+    border-bottom: 1px solid var(--border-light);
+    vertical-align: middle;
+  }
+
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface-2); }
+}
+
+.linkBtn {
+  font-size: 0.78rem;
+  color: var(--primary);
+  font-weight: 500;
+  text-decoration: none;
+  padding: 0.2rem 0.5rem;
+  border-radius: 5px;
+  background: none;
+  border: none;
+  cursor: pointer;
+
+  &:hover { background: var(--primary-light); }
+}
+
+.empty {
+  padding: 2.5rem;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}

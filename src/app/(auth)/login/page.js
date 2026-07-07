@@ -1,0 +1,106 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
+import Link from "next/link";
+import { loginDealer } from "../../../components/lib/api";
+import { saveToken } from "../../../components/hooks/useAuth";
+import styles from "../../../styles/auth.module.scss";
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async () => {
+    if (loading) return;
+    setError("");
+    setLoading(true);
+    try {
+      const res = await loginDealer(email, password);
+      saveToken(res.data.token);
+      localStorage.setItem("dealerName", res.data.username);
+      router.push("/dashboard");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className={styles.container}>
+      <div className={styles.card}>
+        <div className={styles.logo}>
+          <Image src="/logo.png" alt="AEIDTH" width={56} height={56} />
+          <span className={styles.logoTagline}>
+            RMA &amp; Repair Management
+          </span>
+        </div>
+
+        <h1 className={styles.title}>Welcome Back!</h1>
+        <p className={styles.subtitle}>Sign in to your dealer account</p>
+
+        <form className={styles.form} onSubmit={(e) => e.preventDefault()}>
+          <div className={styles.inputGroup}>
+            <label>Email Address</label>
+            <input
+              className={styles.input}
+              type="email"
+              placeholder="dealer@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className={styles.inputGroup}>
+            <div className={styles.forgotRow}>
+              <label>Password</label>
+              <Link href="#" className={styles.forgotLink}>
+                Forgot Password?
+              </Link>
+            </div>
+            <input
+              className={styles.input}
+              type="password"
+              placeholder="••••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </div>
+
+          <label className={styles.rememberRow}>
+            <input
+              type="checkbox"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+            />
+            Remember me
+          </label>
+
+          {error && <p className={styles.error}>{error}</p>}
+
+          <button
+            className={styles.button}
+            type="button"
+            onClick={handleSubmit}
+            onTouchEnd={handleSubmit}
+            disabled={loading}
+          >
+            {loading ? "Signing in…" : "Sign In"}
+          </button>
+        </form>
+
+        <p className={styles.footer}>
+          Don&apos;t have an account? <Link href="/register">Register </Link>
+        </p>
+      </div>
+    </div>
+  );
+}
