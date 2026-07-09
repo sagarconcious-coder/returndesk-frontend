@@ -160,6 +160,7 @@ export default function Sidebar({ notifCount = 0, open = false, onClose }) {
 
   const handleLogout = () => {
     removeToken();
+    console.log("clicked");
     router.push("/login");
   };
 

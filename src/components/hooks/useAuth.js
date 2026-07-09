@@ -13,7 +13,7 @@ export const getToken = () => {
 };
 
 export const removeToken = () => {
-  document.cookie = `${TOKEN_KEY}=; path=/; max-age=0`;
+  document.cookie = `${TOKEN_KEY}=; path=/; max-age=0; SameSite=Lax`;
 };
 
 export const isLoggedIn = () => {
