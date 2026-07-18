@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { removeToken } from "../hooks/useAuth";
 import styles from "./Sidebar.module.scss";
 
-const NAV = [
+const DEALER_NAV = [
   {
     section: "Main",
     items: [
@@ -91,25 +91,6 @@ const NAV = [
           </svg>
         ),
       },
-      {
-        label: "Invoices",
-        href: "/invoices",
-        icon: (
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-            <polyline points="14 2 14 8 20 8" />
-            <line x1="16" y1="13" x2="8" y2="13" />
-            <line x1="12" y1="17" x2="8" y2="17" />
-          </svg>
-        ),
-      },
     ],
   },
   {
@@ -154,18 +135,23 @@ const NAV = [
   },
 ];
 
-export default function Sidebar({ notifCount = 0, open = false, onClose }) {
+export default function Sidebar({
+  notifCount = 0,
+  open = false,
+  onClose,
+  nav = DEALER_NAV,
+  logoutPath = "/login",
+}) {
   const pathname = usePathname();
   const router = useRouter();
 
   const handleLogout = () => {
     removeToken();
-    console.log("clicked");
-    router.push("/login");
+    router.push(logoutPath);
   };
 
   const isActive = (href) => {
-    if (href === "/dashboard") return pathname === "/dashboard";
+    if (href.endsWith("/dashboard")) return pathname === href;
     return pathname.startsWith(href);
   };
 
@@ -182,7 +168,7 @@ export default function Sidebar({ notifCount = 0, open = false, onClose }) {
         </div>
 
         <nav className={styles.nav}>
-          {NAV.map((group) => (
+          {nav.map((group) => (
             <div key={group.section}>
               <div className={styles.navSection}>{group.section}</div>
               {group.items.map((item) => (

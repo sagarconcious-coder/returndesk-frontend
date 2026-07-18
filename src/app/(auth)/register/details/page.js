@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { registerDealer } from "../../../../components/lib/api";
 import styles from "../../../../styles/auth.module.scss";
@@ -8,16 +8,24 @@ import styles from "../../../../styles/auth.module.scss";
 function RegisterDetailsForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const token = sessionStorage.get("regToken");
+  const [token, setToken] = useState("");
+
+  useEffect(() => {
+    setToken(sessionStorage.getItem("regToken") || "");
+  }, []);
 
   const [form, setForm] = useState({
     full_name: "",
     mobile: "",
     password: "",
     business_name: "",
-    business_address: "",
+    address_line1: "",
+    city: "",
+    state: "",
+    pincode: "",
     gst_number: "",
   });
+
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
@@ -55,7 +63,7 @@ function RegisterDetailsForm() {
         </div>
         <h1 className={styles.title}>Complete Registration</h1>
         <p className={styles.subtitle}>Fill in your business details</p>
-        <form className={styles.form} onSubmit={handleSubmit}>
+        <form className={styles.form} onSubmit={handleSubmit} autoComplete="off">
           <div className={styles.inputGroup}>
             <label>Full Name</label>
             <input
@@ -64,6 +72,7 @@ function RegisterDetailsForm() {
               placeholder="John Doe"
               value={form.full_name}
               onChange={handleChange}
+              autoComplete="off"
               required
             />
           </div>
@@ -72,9 +81,11 @@ function RegisterDetailsForm() {
             <input
               className={styles.input}
               name="mobile"
+              type="tel"
               placeholder="9876543210"
               value={form.mobile}
               onChange={handleChange}
+              autoComplete="off"
             />
           </div>
           <div className={styles.inputGroup}>
@@ -86,6 +97,7 @@ function RegisterDetailsForm() {
               placeholder="••••••••••"
               value={form.password}
               onChange={handleChange}
+              autoComplete="new-password"
               required
             />
           </div>
@@ -97,18 +109,58 @@ function RegisterDetailsForm() {
               placeholder="Tech Repairs Pvt Ltd"
               value={form.business_name}
               onChange={handleChange}
+              autoComplete="off"
             />
           </div>
           <div className={styles.inputGroup}>
-            <label>Business Address</label>
+            <label>Address Line</label>
             <input
               className={styles.input}
-              name="business_address"
-              placeholder="123 Main St, City"
-              value={form.business_address}
+              name="address_line1"
+              placeholder="123 Main St"
+              value={form.address_line1}
               onChange={handleChange}
+              autoComplete="off"
+              required
             />
           </div>
+          <div className={styles.inputGroup}>
+            <label>City</label>
+            <input
+              className={styles.input}
+              name="city"
+              placeholder="Mumbai"
+              value={form.city}
+              onChange={handleChange}
+              autoComplete="off"
+              required
+            />
+          </div>
+          <div className={styles.inputGroup}>
+            <label>State</label>
+            <input
+              className={styles.input}
+              name="state"
+              placeholder="Maharashtra"
+              value={form.state}
+              onChange={handleChange}
+              autoComplete="off"
+              required
+            />
+          </div>
+          <div className={styles.inputGroup}>
+            <label>Pincode</label>
+            <input
+              className={styles.input}
+              name="pincode"
+              placeholder="400001"
+              value={form.pincode}
+              onChange={handleChange}
+              autoComplete="off"
+              required
+            />
+          </div>
+
           <div className={styles.inputGroup}>
             <label>GST Number</label>
             <input
@@ -117,6 +169,7 @@ function RegisterDetailsForm() {
               placeholder="18AABCT1234H1Z0"
               value={form.gst_number}
               onChange={handleChange}
+              autoComplete="off"
             />
           </div>
           {error && <p className={styles.error}>{error}</p>}

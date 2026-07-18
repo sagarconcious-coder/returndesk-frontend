@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from "react";
 import DashboardLayout from "../../components/ui/DashboardLayout";
-import { getProfile, updateProfile, changePassword } from "../../components/lib/api";
+import {
+  getProfile,
+  updateProfile,
+  changePassword,
+} from "../../components/lib/api";
 import styles from "./page.module.scss";
 
 const DEMO = {
@@ -10,20 +14,38 @@ const DEMO = {
   email: "dealer@example.com",
   mobile: "+91 98765 43210",
   business_name: "Tech Solutions",
-  business_address: "123, Industrial Area, Mumbai, Maharashtra - 400001",
+  address_line1: "123, Industrial Area",
+  city: "Mumbai",
+  state: "Maharashtra",
+  pincode: "400001",
   gst_number: "27AABCT1332L1ZS",
 };
 
 function EyeIcon({ open }) {
   return open ? (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+      <circle cx="12" cy="12" r="3" />
     </svg>
   ) : (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
-      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
-      <line x1="1" y1="1" x2="23" y2="23"/>
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+      <line x1="1" y1="1" x2="23" y2="23" />
     </svg>
   );
 }
@@ -38,7 +60,11 @@ export default function ProfilePage() {
   const [pwdMsg, setPwdMsg] = useState("");
   const [pwdErr, setPwdErr] = useState("");
   const [savingPwd, setSavingPwd] = useState(false);
-  const [showPwd, setShowPwd] = useState({ current: false, new: false, confirm: false });
+  const [showPwd, setShowPwd] = useState({
+    current: false,
+    new: false,
+    confirm: false,
+  });
 
   useEffect(() => {
     getProfile()
@@ -48,7 +74,8 @@ export default function ProfilePage() {
 
   const handleProfileSave = async (e) => {
     e.preventDefault();
-    setProfileMsg(""); setProfileErr("");
+    setProfileMsg("");
+    setProfileErr("");
     setSavingProfile(true);
     try {
       await updateProfile(profile);
@@ -63,11 +90,18 @@ export default function ProfilePage() {
 
   const handlePasswordChange = async (e) => {
     e.preventDefault();
-    setPwdMsg(""); setPwdErr("");
-    if (pwd.new !== pwd.confirm) { setPwdErr("Passwords do not match."); return; }
+    setPwdMsg("");
+    setPwdErr("");
+    if (pwd.new !== pwd.confirm) {
+      setPwdErr("Passwords do not match.");
+      return;
+    }
     setSavingPwd(true);
     try {
-      await changePassword({ current_password: pwd.current, new_password: pwd.new });
+      await changePassword({
+        current_password: pwd.current,
+        new_password: pwd.new,
+      });
       setPwdMsg("Password changed successfully.");
       setPwd({ current: "", new: "", confirm: "" });
     } catch (err) {
@@ -82,45 +116,129 @@ export default function ProfilePage() {
   return (
     <DashboardLayout>
       <div className={styles.page}>
-        <div className={styles.header}><h2>Profile</h2></div>
+        <div className={styles.header}>
+          <h2>Profile</h2>
+        </div>
 
         <div className={styles.grid}>
           {/* Dealer Info */}
           <div className={styles.card}>
-            <div className={styles.cardHeader}><h3>Dealer Information</h3></div>
+            <div className={styles.cardHeader}>
+              <h3>Dealer Information</h3>
+            </div>
             <form onSubmit={handleProfileSave}>
               <div className={styles.cardBody}>
                 <div className={styles.inputRow}>
                   <div className={styles.field}>
                     <label>Full Name</label>
-                    <input className={styles.input} value={profile.name || ""} onChange={(e) => setProfile((p) => ({ ...p, name: e.target.value }))} />
+                    <input
+                      className={styles.input}
+                      value={profile.name || ""}
+                      onChange={(e) =>
+                        setProfile((p) => ({ ...p, name: e.target.value }))
+                      }
+                    />
                   </div>
                   <div className={styles.field}>
                     <label>Business Name</label>
-                    <input className={styles.input} value={profile.business_name || ""} onChange={(e) => setProfile((p) => ({ ...p, business_name: e.target.value }))} />
+                    <input
+                      className={styles.input}
+                      value={profile.business_name || ""}
+                      onChange={(e) =>
+                        setProfile((p) => ({
+                          ...p,
+                          business_name: e.target.value,
+                        }))
+                      }
+                    />
                   </div>
                 </div>
                 <div className={styles.field}>
                   <label>Email Address</label>
-                  <input className={styles.input} type="email" value={profile.email || ""} disabled />
+                  <input
+                    className={styles.input}
+                    type="email"
+                    value={profile.email || ""}
+                    disabled
+                  />
                 </div>
                 <div className={styles.field}>
                   <label>Contact Person</label>
-                  <input className={styles.input} value={profile.name || ""} onChange={(e) => setProfile((p) => ({ ...p, name: e.target.value }))} />
+                  <input
+                    className={styles.input}
+                    value={profile.name || ""}
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, name: e.target.value }))
+                    }
+                  />
                 </div>
                 <div className={styles.field}>
                   <label>Phone Number</label>
-                  <input className={styles.input} value={profile.mobile || ""} onChange={(e) => setProfile((p) => ({ ...p, mobile: e.target.value }))} />
+                  <input
+                    className={styles.input}
+                    value={profile.mobile || ""}
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, mobile: e.target.value }))
+                    }
+                  />
                 </div>
                 <div className={styles.field}>
-                  <label>Address</label>
-                  <input className={styles.input} value={profile.business_address || ""} onChange={(e) => setProfile((p) => ({ ...p, business_address: e.target.value }))} />
+                  <label>Address Line</label>
+                  <input
+                    className={styles.input}
+                    value={profile.address_line1 || ""}
+                    onChange={(e) =>
+                      setProfile((p) => ({
+                        ...p,
+                        address_line1: e.target.value,
+                      }))
+                    }
+                  />
                 </div>
-                {profileMsg && <div className={styles.success}>{profileMsg}</div>}
+                <div className={styles.inputRow}>
+                  <div className={styles.field}>
+                    <label>City</label>
+                    <input
+                      className={styles.input}
+                      value={profile.city || ""}
+                      onChange={(e) =>
+                        setProfile((p) => ({ ...p, city: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className={styles.field}>
+                    <label>State</label>
+                    <input
+                      className={styles.input}
+                      value={profile.state || ""}
+                      onChange={(e) =>
+                        setProfile((p) => ({ ...p, state: e.target.value }))
+                      }
+                    />
+                  </div>
+                </div>
+                <div className={styles.field}>
+                  <label>Pincode</label>
+                  <input
+                    className={styles.input}
+                    value={profile.pincode || ""}
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, pincode: e.target.value }))
+                    }
+                  />
+                </div>
+
+                {profileMsg && (
+                  <div className={styles.success}>{profileMsg}</div>
+                )}
                 {profileErr && <div className={styles.error}>{profileErr}</div>}
               </div>
               <div className={styles.cardFooter}>
-                <button className={styles.btnPrimary} type="submit" disabled={savingProfile}>
+                <button
+                  className={styles.btnPrimary}
+                  type="submit"
+                  disabled={savingProfile}
+                >
                   {savingProfile ? "Saving…" : "Update Profile"}
                 </button>
               </div>
@@ -129,23 +247,37 @@ export default function ProfilePage() {
 
           {/* Change Password */}
           <div className={styles.card}>
-            <div className={styles.cardHeader}><h3>Change Password</h3></div>
+            <div className={styles.cardHeader}>
+              <h3>Change Password</h3>
+            </div>
             <form onSubmit={handlePasswordChange}>
               <div className={styles.cardBody}>
                 {["current", "new", "confirm"].map((key) => (
                   <div key={key} className={styles.field}>
-                    <label>{key === "current" ? "Current Password" : key === "new" ? "New Password" : "Confirm New Password"}</label>
+                    <label>
+                      {key === "current"
+                        ? "Current Password"
+                        : key === "new"
+                          ? "New Password"
+                          : "Confirm New Password"}
+                    </label>
                     <div className={styles.passwordField}>
                       <input
                         className={styles.input}
                         type={showPwd[key] ? "text" : "password"}
                         placeholder="••••••••••"
                         value={pwd[key]}
-                        onChange={(e) => setPwd((p) => ({ ...p, [key]: e.target.value }))}
+                        onChange={(e) =>
+                          setPwd((p) => ({ ...p, [key]: e.target.value }))
+                        }
                         style={{ paddingRight: "2.5rem" }}
                         required
                       />
-                      <button type="button" className={styles.togglePwd} onClick={() => togglePwd(key)}>
+                      <button
+                        type="button"
+                        className={styles.togglePwd}
+                        onClick={() => togglePwd(key)}
+                      >
                         <EyeIcon open={showPwd[key]} />
                       </button>
                     </div>
@@ -155,7 +287,11 @@ export default function ProfilePage() {
                 {pwdErr && <div className={styles.error}>{pwdErr}</div>}
               </div>
               <div className={styles.cardFooter}>
-                <button className={styles.btnPrimary} type="submit" disabled={savingPwd}>
+                <button
+                  className={styles.btnPrimary}
+                  type="submit"
+                  disabled={savingPwd}
+                >
                   {savingPwd ? "Changing…" : "Change Password"}
                 </button>
               </div>

@@ -5,22 +5,28 @@ import { useRouter } from "next/navigation";
 import { requestOtp } from "../../../components/lib/api";
 import Image from "next/image";
 import styles from "../../../styles/auth.module.scss";
+import { useSnackbar } from "../../../components/ui/SnackbarProvider";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { showSnackbar } = useSnackbar();
   const [email, setEmail] = useState("");
-  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError("");
     setLoading(true);
     try {
-      await requestOtp(email);
+      const res = await requestOtp(email);
+      showSnackbar(res?.message || "OTP sent", { type: "success" });
+      const retryAfter = res?.data?.retryAfter ?? 60;
+      sessionStorage.setItem(
+        "otpResendAt",
+        String(Date.now() + retryAfter * 1000),
+      );
       router.push(`/verify-otp?email=${encodeURIComponent(email)}`);
     } catch (err) {
-      setError(err.message);
+      showSnackbar(err.message, { type: "error" });
     } finally {
       setLoading(false);
     }
@@ -49,7 +55,6 @@ export default function RegisterPage() {
               required
             />
           </div>
-          {error && <p className={styles.error}>{error}</p>}
           <button className={styles.button} type="submit" disabled={loading}>
             {loading ? "Sending OTP..." : "Send OTP"}
           </button>

@@ -1,12 +1,15 @@
 "use client";
 
-import { Fragment, useState, useRef } from "react";
+import { Fragment, useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import DashboardLayout from "../../../components/ui/DashboardLayout";
+import SerialScanner from "../../../components/ui/SerialScanner";
 import {
   createRma,
   presignUpload,
   uploadFileToS3,
+  getShippingEstimate,
+  getProfile,
 } from "../../../components/lib/api";
 import styles from "./page.module.scss";
 
@@ -80,6 +83,11 @@ function CheckIcon() {
     </svg>
   );
 }
+////////////////////////////////////// Function to decide if charge applies
+
+const isChargable = (f, v) =>
+  v?.warranty_status === "Out of Warranty" ||
+  f.issue_type === "Physical damage";
 
 export default function CreateRmaPage() {
   const [step, setStep] = useState(0);
@@ -93,11 +101,16 @@ export default function CreateRmaPage() {
 
   const [verifying, setVerifying] = useState(false);
   const [verified, setVerified] = useState(null);
+  const [scanning, setScanning] = useState(false);
 
   const [recording, setRecording] = useState(false);
   const [audioNote, setAudioNote] = useState(null);
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
+
+  const [shippingEstimate, setShippingEstimate] = useState(null);
+  const [estimateLoading, setEstimateLoading] = useState(false);
+  const [estimateError, setEstimateError] = useState("");
 
   const [form, setForm] = useState({
     product_name: "",
@@ -107,9 +120,48 @@ export default function CreateRmaPage() {
     warranty_expiry: "",
     issue_type: "",
     issue_description: "",
+    pickup_same_as_profile: true,
+    pickup_address_line1: "",
+    pickup_city: "",
+    pickup_state: "",
+    pickup_pincode: "",
   });
   const [files, setFiles] = useState([]);
+  const [profileAddress, setProfileAddress] = useState(null);
 
+  useEffect(() => {
+    getProfile()
+      .then((res) => setProfileAddress(res.data))
+      .catch(() => setProfileAddress(null));
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchEstimate = async () => {
+      if (!isChargable(form, verified)) {
+        setShippingEstimate(null);
+        setEstimateError("");
+        return;
+      }
+      setEstimateLoading(true);
+      setEstimateError("");
+      try {
+        const res = await getShippingEstimate();
+        if (!cancelled) setShippingEstimate(res.data);
+      } catch (err) {
+        if (!cancelled)
+          setEstimateError(err.message || "Could not fetch shipping estimate");
+      } finally {
+        if (!cancelled) setEstimateLoading(false);
+      }
+    };
+
+    fetchEstimate();
+    return () => {
+      cancelled = true;
+    };
+  }, [form, verified]);
   const handleVerify = async () => {
     if (!form.product_serial.trim()) return;
     setVerifying(true);
@@ -153,7 +205,15 @@ export default function CreateRmaPage() {
     setAudioNote(null);
   };
 
-  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const set = (key) => (e) => {
+    setForm((f) => ({ ...f, [key]: e.target.value }));
+  };
+
+  const handleScanned = (text) => {
+    setForm((f) => ({ ...f, product_serial: text }));
+    setVerified(null);
+    setScanning(false);
+  };
 
   const addFiles = (incoming) => {
     const arr = Array.from(incoming).slice(0, 5 - files.length);
@@ -235,6 +295,11 @@ export default function CreateRmaPage() {
       warranty_expiry: "",
       issue_type: "",
       issue_description: "",
+      pickup_same_as_profile: true,
+      pickup_address_line1: "",
+      pickup_city: "",
+      pickup_state: "",
+      pickup_pincode: "",
     });
     setFiles([]);
     setAgreed(false);
@@ -243,13 +308,21 @@ export default function CreateRmaPage() {
   };
 
   const canNext = () => {
-    if (step === 0)
+    if (step === 0) {
+      const pickupAddressOk =
+        form.pickup_same_as_profile ||
+        (form.pickup_address_line1 &&
+          form.pickup_city &&
+          form.pickup_state &&
+          form.pickup_pincode);
       return (
         verified &&
         form.product_serial &&
         form.issue_type &&
-        form.issue_description
+        form.issue_description &&
+        pickupAddressOk
       );
+    }
     if (step === 1) return true;
     return agreed;
   };
@@ -308,9 +381,7 @@ export default function CreateRmaPage() {
                 </div>
                 <span className={styles.stepLabel}>{label}</span>
               </div>
-              {i < STEPS.length - 1 && (
-                <div className={styles.stepDivider} />
-              )}
+              {i < STEPS.length - 1 && <div className={styles.stepDivider} />}
             </Fragment>
           ))}
         </div>
@@ -337,6 +408,27 @@ export default function CreateRmaPage() {
                       setVerified(null);
                     }}
                   />
+                  <button
+                    type="button"
+                    className={styles.btnScan}
+                    onClick={() => setScanning(true)}
+                    aria-label="Scan serial number"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+                      <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+                      <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+                      <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+                      <line x1="7" y1="12" x2="17" y2="12" />
+                    </svg>
+                  </button>
                   <button
                     type="button"
                     className={styles.btnVerify}
@@ -399,6 +491,30 @@ export default function CreateRmaPage() {
                       <option key={t}>{t}</option>
                     ))}
                   </select>
+                  {isChargable(form, verified) && (
+                    <div className={styles.issueWarning}>
+                      {form.issue_type === "Physical damage" && (
+                        <div>
+                          ⚠️ Physical damage is not covered under warranty.
+                        </div>
+                      )}
+                      {verified?.warranty_status === "Out of Warranty" && (
+                        <div>⚠️ This product is out of warranty.</div>
+                      )}
+                      {estimateLoading && (
+                        <div>Calculating return shipment charge…</div>
+                      )}
+                      {estimateError && <div>{estimateError}</div>}
+                      {shippingEstimate && (
+                        <div>
+                          Return shipment charge:{" "}
+                          <strong>₹{shippingEstimate.rate}</strong> via{" "}
+                          {shippingEstimate.courier_name} (est.{" "}
+                          {shippingEstimate.estimated_days} days)
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -450,6 +566,89 @@ export default function CreateRmaPage() {
                         <line x1="6" y1="6" x2="18" y2="18" />
                       </svg>
                     </button>
+                  </div>
+                )}
+              </div>
+
+              <div className={styles.field}>
+                <label>
+                  Pickup Address <span className={styles.req}>*</span>
+                </label>
+                <label className={styles.checkRow}>
+                  <input
+                    type="radio"
+                    name="pickup_address_choice"
+                    checked={form.pickup_same_as_profile}
+                    onChange={() =>
+                      setForm((f) => ({ ...f, pickup_same_as_profile: true }))
+                    }
+                  />
+                  Same as my registered address
+                  {form.pickup_same_as_profile && profileAddress && (
+                    <span style={{ marginLeft: "0.4rem" }}>
+                      — {profileAddress.address_line1}, {profileAddress.city},{" "}
+                      {profileAddress.state} {profileAddress.pincode}
+                    </span>
+                  )}
+                </label>
+                <label className={styles.checkRow}>
+                  <input
+                    type="radio"
+                    name="pickup_address_choice"
+                    checked={!form.pickup_same_as_profile}
+                    onChange={() =>
+                      setForm((f) => ({ ...f, pickup_same_as_profile: false }))
+                    }
+                  />
+                  Use a different pickup address
+                </label>
+
+                {!form.pickup_same_as_profile && (
+                  <div className={styles.formGrid} style={{ marginTop: "0.75rem" }}>
+                    <div className={styles.field}>
+                      <label>
+                        Address Line <span className={styles.req}>*</span>
+                      </label>
+                      <input
+                        className={styles.input}
+                        placeholder="Street, building, area"
+                        value={form.pickup_address_line1}
+                        onChange={set("pickup_address_line1")}
+                      />
+                    </div>
+                    <div className={styles.field}>
+                      <label>
+                        City <span className={styles.req}>*</span>
+                      </label>
+                      <input
+                        className={styles.input}
+                        placeholder="City"
+                        value={form.pickup_city}
+                        onChange={set("pickup_city")}
+                      />
+                    </div>
+                    <div className={styles.field}>
+                      <label>
+                        State <span className={styles.req}>*</span>
+                      </label>
+                      <input
+                        className={styles.input}
+                        placeholder="State"
+                        value={form.pickup_state}
+                        onChange={set("pickup_state")}
+                      />
+                    </div>
+                    <div className={styles.field}>
+                      <label>
+                        Pincode <span className={styles.req}>*</span>
+                      </label>
+                      <input
+                        className={styles.input}
+                        placeholder="Pincode"
+                        value={form.pickup_pincode}
+                        onChange={set("pickup_pincode")}
+                      />
+                    </div>
                   </div>
                 )}
               </div>
@@ -609,6 +808,18 @@ export default function CreateRmaPage() {
                     </div>
                   ))}
                 </div>
+                <div className={styles.reviewSection}>
+                  <h4>Pickup Address</h4>
+                  <div className={styles.reviewRow}>
+                    <span className={styles.value}>
+                      {form.pickup_same_as_profile
+                        ? profileAddress
+                          ? `${profileAddress.address_line1}, ${profileAddress.city}, ${profileAddress.state} ${profileAddress.pincode}`
+                          : "Same as my registered address"
+                        : `${form.pickup_address_line1}, ${form.pickup_city}, ${form.pickup_state} ${form.pickup_pincode}`}
+                    </span>
+                  </div>
+                </div>
               </div>
 
               {files.length > 0 && (
@@ -675,6 +886,13 @@ export default function CreateRmaPage() {
           </div>
         )}
       </div>
+
+      {scanning && (
+        <SerialScanner
+          onDetected={handleScanned}
+          onClose={() => setScanning(false)}
+        />
+      )}
     </DashboardLayout>
   );
 }

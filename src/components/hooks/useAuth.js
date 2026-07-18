@@ -1,4 +1,4 @@
-const TOKEN_KEY = "token";
+const TOKEN_KEY = "rd_auth_token";
 const MAX_AGE = 7 * 24 * 60 * 60; // 7 days in seconds
 
 export const saveToken = (token) => {
@@ -26,5 +26,15 @@ export const isLoggedIn = () => {
     return payload.exp * 1000 > Date.now();
   } catch {
     return false;
+  }
+};
+
+export const getAdminRole = () => {
+  const token = getToken();
+  if (!token) return null;
+  try {
+    return JSON.parse(atob(token.split(".")[1])).role || null;
+  } catch {
+    return null;
   }
 };

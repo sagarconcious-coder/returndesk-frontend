@@ -1,21 +1,24 @@
 import { removeToken } from "../hooks/useAuth";
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api";
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
 ///////////////// Common request method
 const request = async (endpoint, options = {}) => {
-  const { headers, ...rest } = options;
+  const { headers, redirectOn401 = true, ...rest } = options;
   const res = await fetch(`${BASE_URL}${endpoint}`, {
     headers: { "Content-Type": "application/json", ...headers },
     ...rest,
   });
   const data = await res.json();
   if (!res.ok) {
-    if (res.status === 401 && typeof window !== "undefined") {
+    if (redirectOn401 && res.status === 401 && typeof window !== "undefined") {
+      const onAdminSide = window.location.pathname.startsWith("/admin");
       removeToken();
-      window.location.href = "/login";
+      window.location.href = onAdminSide ? "/admin/login" : "/login";
     }
-    throw new Error(data.message || "Something Went Wrong");
+    const error = new Error(data.message || "Something Went Wrong");
+    if (data.retryAfter !== undefined) error.retryAfter = data.retryAfter;
+    throw error;
   }
   return data;
 };
@@ -44,12 +47,20 @@ export const loginDealer = (email, password) =>
   request("/dealers/login", {
     method: "POST",
     body: JSON.stringify({ email, password }),
+    redirectOn401: false,
+  });
+
+export const loginAdmin = (email, password) =>
+  request("/admin/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+    redirectOn401: false,
   });
 
 // ── Helpers ─────────────────────────────────────────────────────
 const getTokenFromCookie = () => {
   if (typeof window === "undefined") return null;
-  const match = document.cookie.match(/(?:^|; )token=([^;]*)/);
+  const match = document.cookie.match(/(?:^|; )rd_auth_token=([^;]*)/);
   return match ? decodeURIComponent(match[1]) : null;
 };
 
@@ -72,6 +83,7 @@ export const getRmaById = (id) => authRequest(`/rmas/${id}`);
 export const createRma = (data) =>
   authRequest("/rmas/create", { method: "POST", body: JSON.stringify(data) });
 
+export const getShippingEstimate = () => authRequest("/rmas/shipping-estimate");
 ///////////////////// Frontend req to backend for presigned url to upload file
 export const presignUpload = (file_name, content_type, file_size) =>
   authRequest("/uploads/presign", {
@@ -95,10 +107,6 @@ export const getShipmentById = (id) => authRequest(`/dealers/shipments/${id}`);
 export const trackShipment = (trackingNumber) =>
   authRequest(`/dealers/shipments/track/${trackingNumber}`);
 
-// ── Invoices ────────────────────────────────────────────────────
-export const getMyInvoices = () => authRequest("/dealers/invoices");
-export const getInvoiceById = (id) => authRequest(`/dealers/invoices/${id}`);
-
 // ── Notifications ───────────────────────────────────────────────
 export const getNotifications = () => authRequest("/dealers/notifications");
 export const markNotificationsRead = () =>
@@ -114,5 +122,87 @@ export const updateProfile = (data) =>
 export const changePassword = (data) =>
   authRequest("/dealers/profile/change-password", {
     method: "POST",
+    body: JSON.stringify(data),
+  });
+
+// ── Admin: Dashboard ──────────────────────────────────────────────
+export const getAdminDashboardStats = () =>
+  authRequest("/admin/dashboard/stats");
+
+// ── Admin: Admins ─────────────────────────────────────────────────
+export const getAdminAdmins = () => authRequest("/admin/admins");
+
+export const createAdminAdmin = (data) =>
+  authRequest("/admin/admins", { method: "POST", body: JSON.stringify(data) });
+
+export const deactivateAdminAdmin = (id) =>
+  authRequest(`/admin/admins/${id}/deactivate`, { method: "PUT" });
+
+export const reactivateAdminAdmin = (id) =>
+  authRequest(`/admin/admins/${id}/reactivate`, { method: "PUT" });
+
+export const updateAdminAdminRole = (id, role) =>
+  authRequest(`/admin/admins/${id}/role`, {
+    method: "PUT",
+    body: JSON.stringify({ role }),
+  });
+
+// ── Admin: Dealers ──────────────────────────────────────────────
+export const getAdminDealers = (status = "") =>
+  authRequest(`/admin/dealers${status ? `?status=${status}` : ""}`);
+export const getAdminDealerById = (id) => authRequest(`/admin/dealers/${id}`);
+export const approveAdminDealer = (id) =>
+  authRequest(`/admin/dealers/${id}/approve`, { method: "PUT" });
+export const rejectAdminDealer = (id, reason) =>
+  authRequest(`/admin/dealers/${id}/reject`, {
+    method: "PUT",
+    body: JSON.stringify({ reason }),
+  });
+
+// ── Admin: RMAs ──────────────────────────────────────────────────
+export const getAdminRmas = (status = "", dealer_id) => {
+  const params = new URLSearchParams();
+  if (status) params.set("status", status);
+  if (dealer_id) params.set("dealer_id", dealer_id);
+  const query = params.toString();
+  return authRequest(`/admin/rmas${query ? `?${query}` : ""}`);
+};
+
+export const getAdminRmaById = (id) => authRequest(`/admin/rmas/${id}`);
+export const approveAdminRma = (id) =>
+  authRequest(`/admin/rmas/${id}/approve`, { method: "PUT" });
+export const rejectAdminRma = (id, reason) =>
+  authRequest(`/admin/rmas/${id}/reject`, {
+    method: "PUT",
+    body: JSON.stringify({ reason }),
+  });
+
+export const requestPickup = (rma_ids) =>
+  authRequest("/admin/shipments/pickup-request", {
+    method: "POST",
+    body: JSON.stringify({ rma_ids }),
+  });
+
+export const requestPickupForRma = (id) => requestPickup([id]);
+
+export const retryPickupForShipment = (shipmentId) =>
+  authRequest(`/admin/shipments/${shipmentId}/retry-pickup`, { method: "POST" });
+
+// ── Admin: Repairs ────────────────────────────────────────────────
+export const getAdminRepairs = (status = "") =>
+  authRequest(`/admin/repairs${status ? `?status=${status}` : ""}`);
+
+// ── Admin: Shipments ─────────────────────────────────────────────
+export const getAdminShipments = (status = "", direction = "") => {
+  const params = new URLSearchParams();
+  if (status) params.set("status", status);
+  if (direction) params.set("direction", direction);
+  const query = params.toString();
+  return authRequest(`/admin/shipments${query ? `?${query}` : ""}`);
+};
+
+export const updateAdminShipment = (id, data) =>
+  authRequest(`/admin/shipments/${id}`, {
+    method: "PUT",
     body: JSON.stringify(data),
   });

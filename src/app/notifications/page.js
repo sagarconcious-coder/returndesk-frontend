@@ -9,11 +9,10 @@ const DEMO = [
   { id: 1, title: "RMA-2024-0013 approved", message: "Your RMA has been approved and is being processed.", time: "20 May 2024, 02:00 PM", type: "approved", read: false },
   { id: 2, title: "Pickup scheduled for RMA-2024-0013", message: "Courier will pick up your device on 16 May 2024.", time: "14 May 2024, 08:30 AM", type: "pickup", read: false },
   { id: 3, title: "RMA-2024-0010 repair completed", message: "Your device has been repaired and is being shipped back.", time: "17 May 2024, 10:45 AM", type: "completed", read: true },
-  { id: 4, title: "Invoice INV-2024-0007 generated", message: "An invoice of ₹8,450.00 has been generated for RMA-2024-0013.", time: "20 May 2024, 09:00 AM", type: "invoice", read: true },
 ];
 
 function typeStyle(type) {
-  const m = { approved: styles.green, pickup: styles.blue, completed: styles.green, invoice: styles.orange, rejected: styles.red };
+  const m = { approved: styles.green, pickup: styles.blue, completed: styles.green, rejected: styles.red };
   return m[type] || styles.blue;
 }
 
@@ -27,12 +26,6 @@ function TypeIcon({ type }) {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
       <circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>
-    </svg>
-  );
-  if (type === "invoice") return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-      <polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/>
     </svg>
   );
   return (

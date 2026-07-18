@@ -30,11 +30,31 @@
 }
 
 // Tabs
+.tabsWrap {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 2px;
+    width: 28px;
+    background: linear-gradient(to right, transparent, var(--surface));
+    pointer-events: none;
+
+    @media (min-width: 641px) { display: none; }
+  }
+}
+
 .tabs {
   display: flex;
   gap: 0;
   border-bottom: 2px solid var(--border);
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
 }
 
 .tab {
@@ -70,6 +90,10 @@
 .table {
   width: 100%;
   border-collapse: collapse;
+
+  @media (max-width: 720px) {
+    display: none;
+  }
 
   th {
     font-size: 0.72rem;
@@ -110,7 +134,9 @@
   text-decoration: none;
   padding: 0.2rem 0.6rem;
   border-radius: 5px;
+  cursor: pointer;
   &:hover { background: var(--primary-light); }
+  &:disabled { cursor: not-allowed; opacity: 0.6; }
 }
 
 .badge {
@@ -136,4 +162,54 @@
   text-align: center;
   color: var(--text-muted);
   font-size: 0.875rem;
+}
+
+// Mobile card list (replaces the table below 720px)
+.cardList {
+  display: none;
+
+  @media (max-width: 720px) {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+.rmaCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.9rem 1.1rem;
+  text-decoration: none;
+  color: inherit;
+  border-bottom: 1px solid var(--border-light);
+  transition: background 0.15s;
+
+  &:last-child { border-bottom: none; }
+  &:hover { background: var(--surface-2); }
+}
+
+.rmaCardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.rmaCardNumber {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--primary);
+}
+
+.rmaCardRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  color: var(--text);
+}
+
+.rmaCardLabel {
+  color: var(--text-muted);
+  font-size: 0.78rem;
 }

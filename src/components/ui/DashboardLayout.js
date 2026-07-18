@@ -1,45 +1,62 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
-import { isLoggedIn, removeToken } from "../hooks/useAuth";
+import { usePathname } from "next/navigation";
 import { useTheme } from "./ThemeProvider";
 import Sidebar from "./Sidebar";
+import { getAdminRole } from "../hooks/useAuth";
 import styles from "./DashboardLayout.module.scss";
 
-const PAGE_TITLES = {
+const DEALER_PAGE_TITLES = {
   "/dashboard": "Dashboard",
   "/rmas": "My RMAs",
   "/rmas/create": "Create RMA",
   "/shipments": "Shipments",
-  "/invoices": "Invoices",
   "/notifications": "Notifications",
   "/profile": "Profile",
 };
 
-export default function DashboardLayout({ children, notifCount = 0 }) {
-  const router = useRouter();
+export default function DashboardLayout({
+  children,
+  notifCount = 0,
+  nav,
+  logoutPath = "/login",
+  pageTitles = DEALER_PAGE_TITLES,
+  fallbackTitle = "Portal",
+  nameStorageKey = "dealerName",
+  defaultName = "Dealer",
+}) {
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
-  const [dealerName, setDealerName] = useState("Dealer");
+  const [dealerName, setDealerName] = useState(defaultName);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
   useEffect(() => {
-    if (!isLoggedIn()) {
-      removeToken();
-      router.push("/login");
-    }
-    const name = localStorage.getItem("dealerName");
+    const name = localStorage.getItem(nameStorageKey);
     if (name) setDealerName(name);
-  }, [router]);
+  }, [nameStorageKey]);
+
+  useEffect(() => {
+    setIsSuperAdmin(getAdminRole() === "super_admin");
+  }, []);
+
+  const visibleNav = nav
+    ? nav
+        .map((section) => ({
+          ...section,
+          items: section.items.filter((item) => !item.superAdminOnly || isSuperAdmin),
+        }))
+        .filter((section) => section.items.length > 0)
+    : nav;
 
   useEffect(() => {
     setSidebarOpen(false);
   }, [pathname]);
 
   const title =
-    PAGE_TITLES[pathname] ||
-    (pathname.startsWith("/rmas/") ? "RMA Details" : "Portal");
+    pageTitles[pathname] ||
+    (pathname.startsWith("/rmas/") ? "RMA Details" : fallbackTitle);
 
   const initials = dealerName
     .split(" ")
@@ -54,6 +71,8 @@ export default function DashboardLayout({ children, notifCount = 0 }) {
         notifCount={notifCount}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
+        {...(visibleNav ? { nav: visibleNav } : {})}
+        logoutPath={logoutPath}
       />
       <div className={styles.main}>
         <header className={styles.topbar}>

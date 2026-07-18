@@ -90,7 +90,7 @@ body {
 }
 
 // Next.js App Router root + ThemeProvider wrapper must stretch too
-body > div, body > div > div { height: 100%; }
+body > div:not([class]), body > div:not([class]) > div:not([class]) { height: 100%; }
 
 * {
   box-sizing: border-box;

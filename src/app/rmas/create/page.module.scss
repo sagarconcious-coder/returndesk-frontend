@@ -10,6 +10,10 @@
   border-radius: var(--radius-lg);
   padding: 1rem 1.5rem;
   box-shadow: var(--shadow);
+
+  @media (max-width: 480px) {
+    padding: 0.85rem 0.75rem;
+  }
 }
 
 .step {
@@ -17,6 +21,7 @@
   align-items: center;
   gap: 0.6rem;
   flex: 1;
+  min-width: 0;
 
   .stepNum {
     width: 28px;
@@ -32,6 +37,12 @@
     color: var(--text-muted);
     background: var(--surface-2);
     transition: all 0.2s;
+
+    @media (max-width: 480px) {
+      width: 24px;
+      height: 24px;
+      font-size: 0.7rem;
+    }
   }
 
   .stepLabel {
@@ -39,6 +50,12 @@
     color: var(--text-muted);
     font-weight: 500;
     white-space: nowrap;
+
+    @media (max-width: 480px) {
+      font-size: 0.68rem;
+      white-space: normal;
+      line-height: 1.15;
+    }
   }
 
   &.active {
@@ -61,11 +78,16 @@
 }
 
 .stepDivider {
-  flex: 1;
+  flex: 0 1 40px;
   height: 1px;
   background: var(--border);
-  margin: 0 0.75rem;
+  margin: 0 0.5rem;
   max-width: 60px;
+
+  @media (max-width: 480px) {
+    flex-basis: 16px;
+    margin: 0 0.35rem;
+  }
 }
 
 // Card
@@ -142,6 +164,28 @@
   .input { flex: 1; }
 }
 
+.btnScan {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  flex-shrink: 0;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s;
+
+  svg { width: 19px; height: 19px; }
+
+  &:hover { background: var(--border); }
+
+  @media (max-width: 640px) {
+    display: flex;
+  }
+}
+
 .btnVerify {
   padding: 0.65rem 1.1rem;
   background: var(--primary);
@@ -178,6 +222,16 @@
 
 .warrantyOk { color: #15803d; font-weight: 600; }
 .warrantyExpired { color: #b45309; font-weight: 600; }
+
+.issueWarning {
+  margin-top: 6px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
 
 // Audio note
 .btnRecord, .btnRecordActive {
@@ -324,7 +378,7 @@
   color: var(--text-muted);
   margin-top: 0.5rem;
 
-  input[type='checkbox'] { accent-color: var(--primary); margin-top: 2px; }
+  input[type='checkbox'], input[type='radio'] { accent-color: var(--primary); margin-top: 2px; }
 }
 
 // Footer actions

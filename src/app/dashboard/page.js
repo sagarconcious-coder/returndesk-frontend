@@ -15,6 +15,7 @@ function statusClass(status) {
     Completed: styles.completed,
     "Pending Approval": styles.pendingApproval,
     "Pending Pickup": styles.pickup,
+    "Pickup Scheduled": styles.pickup,
   };
   return map[status] || styles.pending;
 }
@@ -88,6 +89,21 @@ const STAT_ICONS = {
       <circle cx="18.5" cy="18.5" r="2.5" />
     </svg>
   ),
+  pendingApproval: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+      <line x1="12" y1="11" x2="12" y2="15" />
+      <line x1="10" y1="13" x2="14" y2="13" />
+    </svg>
+  ),
 };
 
 export default function DashboardPage() {
@@ -109,6 +125,7 @@ export default function DashboardPage() {
         // fallback demo data
         setStats({
           total: 24,
+          pendingApproval: 3,
           inProgress: 7,
           completed: 10,
           rejected: 2,
@@ -163,6 +180,13 @@ export default function DashboardPage() {
           value: stats.total,
           color: "blue",
           icon: STAT_ICONS.total,
+        },
+        {
+          key: "pendingApproval",
+          label: "Pending Approval",
+          value: stats.pendingApproval,
+          color: "gray",
+          icon: STAT_ICONS.pendingApproval,
         },
         {
           key: "inProgress",
@@ -225,7 +249,7 @@ export default function DashboardPage() {
         {/* Stats */}
         <div className={styles.statsGrid}>
           {loading
-            ? Array(5)
+            ? Array(6)
                 .fill(0)
                 .map((_, i) => (
                   <div key={i} className={styles.statCard}>
@@ -298,7 +322,10 @@ export default function DashboardPage() {
                         <td data-label="Product">{rma.product}</td>
                         <td
                           data-label="Serial Number"
-                          style={{ fontFamily: "monospace", fontSize: "0.78rem" }}
+                          style={{
+                            fontFamily: "monospace",
+                            fontSize: "0.78rem",
+                          }}
                         >
                           {rma.serial_number}
                         </td>
@@ -309,7 +336,10 @@ export default function DashboardPage() {
                             {rma.status}
                           </span>
                         </td>
-                        <td data-label="Created On" style={{ color: "var(--text-muted)" }}>
+                        <td
+                          data-label="Created On"
+                          style={{ color: "var(--text-muted)" }}
+                        >
                           {rma.created_at}
                         </td>
                         <td data-label="Action">
@@ -378,22 +408,6 @@ export default function DashboardPage() {
                   <polyline points="14 2 14 8 20 8" />
                 </svg>
                 View My RMAs
-              </Link>
-              <Link href="/invoices" className={styles.qaBtn}>
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                  <polyline points="14 2 14 8 20 8" />
-                  <line x1="16" y1="13" x2="8" y2="13" />
-                  <line x1="12" y1="17" x2="8" y2="17" />
-                </svg>
-                View Invoices
               </Link>
             </div>
           </div>

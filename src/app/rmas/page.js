@@ -62,6 +62,7 @@ function statusClass(status) {
     Completed: styles.completed,
     "Pending Approval": styles.pendingApproval,
     "Pending Pickup": styles.pickup,
+    "Pickup Scheduled": styles.pickup,
   };
   return map[status] || "";
 }
@@ -113,16 +114,18 @@ export default function MyRmasPage() {
           </Link>
         </div>
 
-        <div className={styles.tabs}>
-          {TABS.map((t) => (
-            <button
-              key={t}
-              className={`${styles.tab} ${activeTab === t ? styles.active : ""}`}
-              onClick={() => setActiveTab(t)}
-            >
-              {t}
-            </button>
-          ))}
+        <div className={styles.tabsWrap}>
+          <div className={styles.tabs}>
+            {TABS.map((t) => (
+              <button
+                key={t}
+                className={`${styles.tab} ${activeTab === t ? styles.active : ""}`}
+                onClick={() => setActiveTab(t)}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className={styles.card}>
@@ -131,52 +134,89 @@ export default function MyRmasPage() {
           ) : filtered.length === 0 ? (
             <div className={styles.empty}>No RMAs found.</div>
           ) : (
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>RMA No.</th>
-                  <th>Product</th>
-                  <th>Serial Number</th>
-                  <th>Status</th>
-                  <th>Created On</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
+            <>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>RMA No.</th>
+                    <th>Product</th>
+                    <th>Serial Number</th>
+                    <th>Status</th>
+                    <th>Created On</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((rma) => (
+                    <tr key={rma.rma_number}>
+                      <td>
+                        <Link
+                          href={`/rmas/${rma.rma_number}`}
+                          className={styles.rmaLink}
+                        >
+                          {rma.rma_number}
+                        </Link>
+                      </td>
+                      <td>{rma.product}</td>
+                      <td className={styles.mono}>{rma.serial_number}</td>
+                      <td>
+                        <span
+                          className={`${styles.badge} ${statusClass(rma.status)}`}
+                        >
+                          {rma.status}
+                        </span>
+                      </td>
+                      <td style={{ color: "var(--text-muted)" }}>
+                        {rma.created_at}
+                      </td>
+                      <td>
+                        <Link
+                          href={`/rmas/${rma.rma_number}`}
+                          className={styles.viewBtn}
+                        >
+                          View
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <div className={styles.cardList}>
                 {filtered.map((rma) => (
-                  <tr key={rma.rma_number}>
-                    <td>
-                      <Link
-                        href={`/rmas/${rma.rma_number}`}
-                        className={styles.rmaLink}
-                      >
+                  <Link
+                    key={rma.rma_number}
+                    href={`/rmas/${rma.rma_number}`}
+                    className={styles.rmaCard}
+                  >
+                    <div className={styles.rmaCardTop}>
+                      <span className={styles.rmaCardNumber}>
                         {rma.rma_number}
-                      </Link>
-                    </td>
-                    <td>{rma.product}</td>
-                    <td className={styles.mono}>{rma.serial_number}</td>
-                    <td>
+                      </span>
                       <span
                         className={`${styles.badge} ${statusClass(rma.status)}`}
                       >
                         {rma.status}
                       </span>
-                    </td>
-                    <td style={{ color: "var(--text-muted)" }}>
-                      {rma.created_at}
-                    </td>
-                    <td>
-                      <Link
-                        href={`/rmas/${rma.rma_number}`}
-                        className={styles.viewBtn}
-                      >
-                        View
-                      </Link>
-                    </td>
-                  </tr>
+                    </div>
+                    <div className={styles.rmaCardRow}>
+                      <span className={styles.rmaCardLabel}>Product</span>
+                      <span>{rma.product}</span>
+                    </div>
+                    <div className={styles.rmaCardRow}>
+                      <span className={styles.rmaCardLabel}>Serial No.</span>
+                      <span className={styles.mono}>{rma.serial_number}</span>
+                    </div>
+                    <div className={styles.rmaCardRow}>
+                      <span className={styles.rmaCardLabel}>Created On</span>
+                      <span style={{ color: "var(--text-muted)" }}>
+                        {rma.created_at}
+                      </span>
+                    </div>
+                  </Link>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            </>
           )}
         </div>
       </div>

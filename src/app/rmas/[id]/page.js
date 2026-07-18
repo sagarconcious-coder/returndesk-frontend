@@ -7,7 +7,7 @@ import DashboardLayout from "../../../components/ui/DashboardLayout";
 import { getRmaById } from "../../../components/lib/api";
 import styles from "./page.module.scss";
 
-const TABS = ["Details", "Status History", "Shipments", "Invoices", "Attachments"];
+const TABS = ["Details", "Status History", "Shipments", "Attachments"];
 
 const DEMO = {
   rma_number: "RMA-2024-0013",
@@ -30,9 +30,6 @@ const DEMO = {
   shipments: [
     { shipment_number: "Shipment-2024-0012", courier: "BlueDart Express", tracking: "BD12345678900", status: "In Transit", from: "Tech Solutions, Mumbai", to: "Aeidth Repair Center, Pune", shipped_on: "16 May 2024", eta: "17 May 2024" },
   ],
-  invoices: [
-    { invoice_number: "INV-2024-0007", date: "20 May 2024", amount: "₹8,450.00", status: "Paid" },
-  ],
   attachments: [
     { name: "invoice.pdf", size: "120 KB", type: "pdf" },
     { name: "product_image.jpg", size: "2.4 MB", type: "image" },
@@ -49,6 +46,7 @@ function statusClass(status) {
     "Completed": styles.completed,
     "Pending Approval": styles.pendingApproval,
     "Pending Pickup": styles.pickup,
+    "Pickup Scheduled": styles.pickup,
     "Paid": styles.paid,
     "Unpaid": styles.unpaid,
     "In Transit": styles.inTransit,
@@ -92,12 +90,14 @@ export default function RmaDetailPage() {
 
         {/* Tabs */}
         <div className={styles.card}>
-          <div className={styles.tabs}>
-            {TABS.map((t) => (
-              <button key={t} className={`${styles.tab} ${tab === t ? styles.active : ""}`} onClick={() => setTab(t)}>
-                {t}
-              </button>
-            ))}
+          <div className={styles.tabsWrap}>
+            <div className={styles.tabs}>
+              {TABS.map((t) => (
+                <button key={t} className={`${styles.tab} ${tab === t ? styles.active : ""}`} onClick={() => setTab(t)}>
+                  {t}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Details */}
@@ -193,39 +193,33 @@ export default function RmaDetailPage() {
                   </tbody>
                 </table>
               )}
-            </>
-          )}
-
-          {/* Invoices */}
-          {tab === "Invoices" && (
-            <>
-              {(!rma.invoices || rma.invoices.length === 0) ? (
-                <div className={styles.empty}>No invoices yet.</div>
-              ) : (
-                <table className={styles.table}>
-                  <thead>
-                    <tr>
-                      <th>Invoice No.</th>
-                      <th>Date</th>
-                      <th>Amount</th>
-                      <th>Status</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rma.invoices.map((inv) => (
-                      <tr key={inv.invoice_number}>
-                        <td>{inv.invoice_number}</td>
-                        <td style={{ color: "var(--text-muted)" }}>{inv.date}</td>
-                        <td style={{ fontWeight: 600 }}>{inv.amount}</td>
-                        <td><span className={`${styles.badge} ${statusClass(inv.status)}`}>{inv.status}</span></td>
-                        <td>
-                          <Link href={`/invoices/${inv.invoice_number}`} className={styles.linkBtn}>View</Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              {rma.shipments && rma.shipments.length > 0 && (
+                <div className={styles.cardList}>
+                  {rma.shipments.map((s) => (
+                    <div key={s.shipment_number} className={styles.recordCard}>
+                      <div className={styles.recordCardTitle}>{s.shipment_number}</div>
+                      <div className={styles.recordCardRow}>
+                        <span className={styles.label}>Courier</span>
+                        <span className={styles.value}>{s.courier}</span>
+                      </div>
+                      <div className={styles.recordCardRow}>
+                        <span className={styles.label}>Tracking</span>
+                        <span className={styles.value} style={{ fontFamily: "monospace", fontSize: "0.78rem" }}>{s.tracking}</span>
+                      </div>
+                      <div className={styles.recordCardRow}>
+                        <span className={styles.label}>Status</span>
+                        <span className={`${styles.badge} ${statusClass(s.status)}`}>{s.status}</span>
+                      </div>
+                      <div className={styles.recordCardRow}>
+                        <span className={styles.label}>ETA</span>
+                        <span className={styles.value}>{s.eta}</span>
+                      </div>
+                      <div className={styles.recordCardActions}>
+                        <Link href={`/shipments?track=${s.tracking}`} className={styles.linkBtn}>Track</Link>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
             </>
           )}
@@ -256,6 +250,26 @@ export default function RmaDetailPage() {
                     ))}
                   </tbody>
                 </table>
+              )}
+              {rma.attachments && rma.attachments.length > 0 && (
+                <div className={styles.cardList}>
+                  {rma.attachments.map((att, i) => (
+                    <div key={i} className={styles.recordCard}>
+                      <div className={styles.recordCardTitle}>{att.name}</div>
+                      <div className={styles.recordCardRow}>
+                        <span className={styles.label}>Type</span>
+                        <span className={styles.value} style={{ textTransform: "uppercase", fontSize: "0.75rem" }}>{att.type}</span>
+                      </div>
+                      <div className={styles.recordCardRow}>
+                        <span className={styles.label}>Size</span>
+                        <span className={styles.value}>{att.size}</span>
+                      </div>
+                      <div className={styles.recordCardActions}>
+                        <button className={styles.linkBtn}>Download</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
             </>
           )}
