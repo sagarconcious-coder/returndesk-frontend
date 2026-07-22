@@ -134,7 +134,6 @@ export const getAdminAdmins = () => authRequest("/admin/admins");
 
 export const createAdminAdmin = (data) =>
   authRequest("/admin/admins", { method: "POST", body: JSON.stringify(data) });
-
 export const deactivateAdminAdmin = (id) =>
   authRequest(`/admin/admins/${id}/deactivate`, { method: "PUT" });
 
@@ -186,11 +185,19 @@ export const requestPickup = (rma_ids) =>
 export const requestPickupForRma = (id) => requestPickup([id]);
 
 export const retryPickupForShipment = (shipmentId) =>
-  authRequest(`/admin/shipments/${shipmentId}/retry-pickup`, { method: "POST" });
+  authRequest(`/admin/shipments/${shipmentId}/retry-pickup`, {
+    method: "POST",
+  });
 
 // ── Admin: Repairs ────────────────────────────────────────────────
 export const getAdminRepairs = (status = "") =>
   authRequest(`/admin/repairs${status ? `?status=${status}` : ""}`);
+
+export const startAdminRepair = (rma_id, technician_name) =>
+  authRequest(`/admin/repairs/${rma_id}/start`, {
+    method: "POST",
+    body: JSON.stringify({ technician_name }),
+  });
 
 // ── Admin: Shipments ─────────────────────────────────────────────
 export const getAdminShipments = (status = "", direction = "") => {

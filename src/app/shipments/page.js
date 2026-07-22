@@ -7,43 +7,22 @@ import DashboardLayout from "../../components/ui/DashboardLayout";
 import { getMyShipments, trackShipment } from "../../components/lib/api";
 import styles from "./page.module.scss";
 
-const DEMO_SHIPMENTS = [
-  { shipment_number: "Shipment-2024-0012", rma_number: "RMA-2024-0013", courier: "BlueDart Express", tracking: "BD12345678900", status: "In Transit", shipped_on: "16 May 2024", eta: "17 May 2024" },
-  { shipment_number: "Shipment-2024-0011", rma_number: "RMA-2024-0010", courier: "BlueDart Express", tracking: "BD12345678800", status: "Delivered", shipped_on: "14 May 2024", eta: "15 May 2024" },
-];
-
-const DEMO_TRACK = {
-  shipment_number: "Shipment-2024-0012",
-  courier: "BlueDart Express",
-  tracking: "BD12345678900",
-  from: "Tech Solutions, Mumbai",
-  to: "Aeidth Repair Center, Pune",
-  status: "In Transit",
-  shipped_on: "16 May 2024",
-  eta: "17 May 2024",
-  milestones: [
-    { label: "Pickup Scheduled", date: "16 May, 08:30 AM", done: true },
-    { label: "Picked Up", date: "16 May, 09:00 AM", done: true },
-    { label: "In Transit", date: "16 May, 10:00 AM", done: true },
-    { label: "Out for Delivery", date: "17 May, 08:00 AM", done: false },
-    { label: "Delivered", date: "17 May, 11:00 AM", done: false },
-  ],
-};
-
 function ShipmentsContent() {
   const searchParams = useSearchParams();
   const initTracking = searchParams.get("track") || "";
 
   const [shipments, setShipments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [trackNum, setTrackNum] = useState(initTracking);
   const [trackResult, setTrackResult] = useState(null);
+  const [trackError, setTrackError] = useState("");
   const [tracking, setTracking] = useState(false);
 
   useEffect(() => {
     getMyShipments()
       .then((r) => setShipments(r.data || []))
-      .catch(() => setShipments(DEMO_SHIPMENTS))
+      .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
 
     if (initTracking) doTrack(initTracking);
@@ -51,11 +30,13 @@ function ShipmentsContent() {
 
   const doTrack = async (num) => {
     setTracking(true);
+    setTrackError("");
     try {
       const r = await trackShipment(num);
       setTrackResult(r.data);
-    } catch {
-      setTrackResult(DEMO_TRACK);
+    } catch (err) {
+      setTrackResult(null);
+      setTrackError(err.message);
     } finally {
       setTracking(false);
     }
@@ -90,6 +71,8 @@ function ShipmentsContent() {
               {tracking ? "Tracking…" : "Track"}
             </button>
           </form>
+
+          {trackError && <p className={styles.empty}>{trackError}</p>}
 
           {trackResult && (
             <div className={styles.trackResult}>
@@ -136,6 +119,8 @@ function ShipmentsContent() {
           <div className={styles.cardHeader}><h3>My Shipments</h3></div>
           {loading ? (
             <div className={styles.empty}>Loading…</div>
+          ) : error ? (
+            <div className={styles.empty}>{error}</div>
           ) : shipments.length === 0 ? (
             <div className={styles.empty}>No shipments found.</div>
           ) : (

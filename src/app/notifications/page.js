@@ -5,12 +5,6 @@ import DashboardLayout from "../../components/ui/DashboardLayout";
 import { getNotifications, markNotificationsRead } from "../../components/lib/api";
 import styles from "./page.module.scss";
 
-const DEMO = [
-  { id: 1, title: "RMA-2024-0013 approved", message: "Your RMA has been approved and is being processed.", time: "20 May 2024, 02:00 PM", type: "approved", read: false },
-  { id: 2, title: "Pickup scheduled for RMA-2024-0013", message: "Courier will pick up your device on 16 May 2024.", time: "14 May 2024, 08:30 AM", type: "pickup", read: false },
-  { id: 3, title: "RMA-2024-0010 repair completed", message: "Your device has been repaired and is being shipped back.", time: "17 May 2024, 10:45 AM", type: "completed", read: true },
-];
-
 function typeStyle(type) {
   const m = { approved: styles.green, pickup: styles.blue, completed: styles.green, rejected: styles.red };
   return m[type] || styles.blue;
@@ -39,11 +33,12 @@ function TypeIcon({ type }) {
 export default function NotificationsPage() {
   const [notifs, setNotifs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     getNotifications()
       .then((r) => setNotifs(r.data || []))
-      .catch(() => setNotifs(DEMO))
+      .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
 
@@ -67,6 +62,8 @@ export default function NotificationsPage() {
         <div className={styles.card}>
           {loading ? (
             <div className={styles.empty}>Loading…</div>
+          ) : error ? (
+            <div className={styles.empty}>{error}</div>
           ) : notifs.length === 0 ? (
             <div className={styles.empty}>No notifications.</div>
           ) : (

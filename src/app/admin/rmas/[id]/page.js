@@ -10,6 +10,7 @@ import {
   rejectAdminRma,
   requestPickupForRma,
   retryPickupForShipment,
+  startAdminRepair,
 } from "../../../../components/lib/api";
 import styles from "../../../rmas/[id]/page.module.scss";
 
@@ -21,6 +22,7 @@ function statusClass(status) {
     Approved: styles.approved,
     Rejected: styles.rejected,
     "Under Repair": styles.underRepair,
+    "Repair Pending": styles.pendingApproval,
     Completed: styles.completed,
     "Pending Approval": styles.pendingApproval,
     "Pending Pickup": styles.pickup,
@@ -82,6 +84,19 @@ export default function AdminRmaDetailPage() {
     setActing(true);
     try {
       await requestPickupForRma(rma.id || id);
+      load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleStartRepair = async () => {
+    const technician_name = window.prompt("Technician name (optional):") || undefined;
+    setActing(true);
+    try {
+      await startAdminRepair(rma.id || id, technician_name);
       load();
     } catch (err) {
       setError(err.message);
@@ -157,6 +172,18 @@ export default function AdminRmaDetailPage() {
                   onClick={handleRequestPickup}
                 >
                   Request Pickup
+                </button>
+              </div>
+            )}
+            {rma.status === "Repair Pending" && (
+              <div style={{ display: "flex", gap: "0.5rem" }}>
+                <button
+                  className={styles.linkBtn}
+                  style={{ border: "1px solid var(--border)" }}
+                  disabled={acting}
+                  onClick={handleStartRepair}
+                >
+                  Start Repair
                 </button>
               </div>
             )}

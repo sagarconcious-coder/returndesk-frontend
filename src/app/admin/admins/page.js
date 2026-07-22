@@ -31,7 +31,12 @@ export default function AdminAdminsPage() {
   const [actingId, setActingId] = useState(null);
 
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ name: "", email: "", password: "", role: "ADMIN" });
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    password: "",
+    role: "ADMIN",
+  });
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -123,46 +128,73 @@ export default function AdminAdminsPage() {
       <div className={styles.page}>
         <div className={styles.header}>
           <h2>Admins</h2>
-          <button className={styles.btnPrimary} onClick={() => setShowForm((s) => !s)}>
+          <button
+            className={styles.btnPrimary}
+            onClick={() => setShowForm((s) => !s)}
+          >
             {showForm ? "Cancel" : "Create Admin"}
           </button>
         </div>
 
         {showForm && (
-          <div className={styles.card} style={{ padding: "1.25rem", marginBottom: "1rem" }}>
+          <div
+            className={styles.card}
+            style={{ padding: "1.25rem", marginBottom: "1rem" }}
+          >
             <form
               onSubmit={handleCreate}
-              style={{ display: "flex", flexDirection: "column", gap: "0.75rem", maxWidth: 360 }}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "0.75rem",
+                maxWidth: 360,
+              }}
             >
               <input
                 placeholder="Name"
                 value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, name: e.target.value }))
+                }
                 required
               />
               <input
                 type="email"
                 placeholder="Email"
                 value={form.email}
-                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, email: e.target.value }))
+                }
                 required
               />
               <input
                 type="password"
                 placeholder="Password"
                 value={form.password}
-                onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, password: e.target.value }))
+                }
                 required
               />
               <select
                 value={form.role}
-                onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, role: e.target.value }))
+                }
               >
                 <option value="ADMIN">Admin</option>
                 <option value="SUPER_ADMIN">Super Admin</option>
               </select>
-              {formError && <p style={{ color: "var(--status-rejected-text)" }}>{formError}</p>}
-              <button className={styles.viewBtn} type="submit" disabled={creating}>
+              {formError && (
+                <p style={{ color: "var(--status-rejected-text)" }}>
+                  {formError}
+                </p>
+              )}
+              <button
+                className={styles.viewBtn}
+                type="submit"
+                disabled={creating}
+              >
                 {creating ? "Creating…" : "Create"}
               </button>
             </form>
@@ -203,7 +235,9 @@ export default function AdminAdminsPage() {
                       </select>
                     </td>
                     <td>
-                      <span className={`${styles.badge} ${statusClass(a.status)}`}>
+                      <span
+                        className={`${styles.badge} ${statusClass(a.status)}`}
+                      >
                         {a.status}
                       </span>
                     </td>

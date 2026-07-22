@@ -8,51 +8,6 @@ import styles from "./page.module.scss";
 
 const TABS = ["All", "In Progress", "Completed", "Rejected"];
 
-const DEMO = [
-  {
-    rma_number: "RMA-2024-0014",
-    product: "Charger 7kW",
-    serial_number: "CH7XW24050012",
-    status: "Pending Approval",
-    created_at: "16 May 2024",
-  },
-  {
-    rma_number: "RMA-2024-0013",
-    product: "Charger 7kW",
-    serial_number: "CH7XW24050012",
-    status: "In Progress",
-    created_at: "15 May 2024",
-  },
-  {
-    rma_number: "RMA-2024-0012",
-    product: "Charger 7kW",
-    serial_number: "CH7XW24050012",
-    status: "Approved",
-    created_at: "15 May 2024",
-  },
-  {
-    rma_number: "RMA-2024-0011",
-    product: "Charger 7kW",
-    serial_number: "CH7XW24050015",
-    status: "Under Repair",
-    created_at: "14 May 2024",
-  },
-  {
-    rma_number: "RMA-2024-0010",
-    product: "Charger 22kW",
-    serial_number: "CH22XW24040014",
-    status: "Completed",
-    created_at: "14 May 2024",
-  },
-  {
-    rma_number: "RMA-2024-0009",
-    product: "Charger 7kW",
-    serial_number: "CH7XW24040016",
-    status: "Rejected",
-    created_at: "10 May 2024",
-  },
-];
-
 function statusClass(status) {
   const map = {
     "In Progress": styles.inProgress,
@@ -71,11 +26,12 @@ export default function MyRmasPage() {
   const [activeTab, setActiveTab] = useState("All");
   const [rmas, setRmas] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     getMyRmas()
       .then((res) => setRmas(res.data || []))
-      .catch(() => setRmas(DEMO))
+      .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
 
@@ -131,6 +87,8 @@ export default function MyRmasPage() {
         <div className={styles.card}>
           {loading ? (
             <div className={styles.empty}>Loading…</div>
+          ) : error ? (
+            <div className={styles.empty}>{error}</div>
           ) : filtered.length === 0 ? (
             <div className={styles.empty}>No RMAs found.</div>
           ) : (
