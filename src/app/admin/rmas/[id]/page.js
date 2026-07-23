@@ -10,11 +10,16 @@ import {
   rejectAdminRma,
   requestPickupForRma,
   retryPickupForShipment,
+  retryOutboundShipment,
   startAdminRepair,
+  updateAdminRepair,
+  completeAdminRepair,
+  markAdminRepairUnrepairable,
+  createAdminShipment,
 } from "../../../../components/lib/api";
 import styles from "../../../rmas/[id]/page.module.scss";
 
-const TABS = ["Details", "Status History", "Shipments", "Attachments"];
+const BASE_TABS = ["Details", "Status History", "Shipments", "Attachments"];
 
 function statusClass(status) {
   const map = {
@@ -22,7 +27,7 @@ function statusClass(status) {
     Approved: styles.approved,
     Rejected: styles.rejected,
     "Under Repair": styles.underRepair,
-    "Repair Pending": styles.pendingApproval,
+    "In Aeidth, Repair Pending": styles.pendingApproval,
     Completed: styles.completed,
     "Pending Approval": styles.pendingApproval,
     "Pending Pickup": styles.pickup,
@@ -41,13 +46,38 @@ export default function AdminRmaDetailPage() {
   const [tab, setTab] = useState("Details");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [actionMessage, setActionMessage] = useState("");
   const [acting, setActing] = useState(false);
+  const [repairSaved, setRepairSaved] = useState(false);
+  const [repairForm, setRepairForm] = useState({
+    diagnosis: "",
+    parts_used: "",
+    repair_notes: "",
+  });
+  const [showShipBack, setShowShipBack] = useState(false);
+  const [returnAddressMode, setReturnAddressMode] = useState("same");
+  const [returnAddressForm, setReturnAddressForm] = useState({
+    return_address_line1: "",
+    return_address_city: "",
+    return_address_state: "",
+    return_address_pincode: "",
+  });
 
   const load = () => {
     setLoading(true);
     setError("");
     getAdminRmaById(id)
-      .then((res) => setRma(res.data))
+      .then((res) => {
+        setRma(res.data);
+        if (res.data?.repair) {
+          setRepairForm({
+            diagnosis: res.data.repair.diagnosis || "",
+            parts_used: res.data.repair.parts_used || "",
+            repair_notes: res.data.repair.repair_notes || "",
+          });
+        }
+      })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   };
@@ -56,11 +86,14 @@ export default function AdminRmaDetailPage() {
 
   const handleApprove = async () => {
     setActing(true);
+    setActionError("");
+    setActionMessage("");
     try {
       await approveAdminRma(rma.id || id);
+      setActionMessage("RMA approved.");
       load();
     } catch (err) {
-      setError(err.message);
+      setActionError(err.message);
     } finally {
       setActing(false);
     }
@@ -70,11 +103,14 @@ export default function AdminRmaDetailPage() {
     const reason = window.prompt("Reason for rejection:");
     if (reason === null) return;
     setActing(true);
+    setActionError("");
+    setActionMessage("");
     try {
       await rejectAdminRma(rma.id || id, reason);
+      setActionMessage("RMA rejected.");
       load();
     } catch (err) {
-      setError(err.message);
+      setActionError(err.message);
     } finally {
       setActing(false);
     }
@@ -82,11 +118,21 @@ export default function AdminRmaDetailPage() {
 
   const handleRequestPickup = async () => {
     setActing(true);
+    setActionError("");
+    setActionMessage("");
     try {
-      await requestPickupForRma(rma.id || id);
+      const res = await requestPickupForRma(rma.id || id);
+      const shipment = res?.data?.shipments?.[0];
+      if (shipment && !shipment.awb_code) {
+        setActionError(
+          `Pickup request created, but courier assignment failed: ${shipment.pickup_error || "no AWB assigned"}. Use Retry Pickup in the Shipments tab.`,
+        );
+      } else {
+        setActionMessage("Pickup requested and courier assigned.");
+      }
       load();
     } catch (err) {
-      setError(err.message);
+      setActionError(err.message);
     } finally {
       setActing(false);
     }
@@ -95,23 +141,127 @@ export default function AdminRmaDetailPage() {
   const handleStartRepair = async () => {
     const technician_name = window.prompt("Technician name (optional):") || undefined;
     setActing(true);
+    setActionError("");
+    setActionMessage("");
     try {
       await startAdminRepair(rma.id || id, technician_name);
+      setActionMessage("Repair started.");
       load();
     } catch (err) {
-      setError(err.message);
+      setActionError(err.message);
     } finally {
       setActing(false);
     }
   };
 
-  const handleRetryPickup = async (shipmentId) => {
+  const handleSaveRepairProgress = async () => {
     setActing(true);
+    setRepairSaved(false);
+    setActionError("");
     try {
-      await retryPickupForShipment(shipmentId);
+      const res = await updateAdminRepair(rma.id || id, repairForm);
+      const saved = res?.data;
+      const persisted =
+        !!saved &&
+        saved.diagnosis === repairForm.diagnosis &&
+        saved.parts_used === repairForm.parts_used &&
+        saved.repair_notes === repairForm.repair_notes;
+      if (!persisted) {
+        setActionError("Save did not persist — server returned different values than submitted.");
+      } else {
+        setRepairSaved(true);
+        setTimeout(() => setRepairSaved(false), 3000);
+      }
       load();
     } catch (err) {
-      setError(err.message);
+      setActionError(err.message);
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleCompleteRepair = async () => {
+    setActing(true);
+    setActionError("");
+    setActionMessage("");
+    try {
+      await completeAdminRepair(rma.id || id, repairForm.repair_notes || undefined);
+      setActionMessage("Repair marked completed.");
+      load();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleMarkUnrepairable = async () => {
+    if (!window.confirm("Mark this item as unrepairable? This cannot be undone.")) return;
+    setActing(true);
+    setActionError("");
+    setActionMessage("");
+    try {
+      await markAdminRepairUnrepairable(rma.id || id, repairForm.repair_notes || undefined);
+      setActionMessage("Repair marked unrepairable.");
+      load();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleShipBack = async () => {
+    setActionError("");
+    setActionMessage("");
+    if (returnAddressMode === "manual") {
+      const { return_address_line1, return_address_city, return_address_state, return_address_pincode } =
+        returnAddressForm;
+      if (!return_address_line1 || !return_address_city || !return_address_state || !return_address_pincode) {
+        setActionError("Please fill in all address fields.");
+        return;
+      }
+    }
+    setActing(true);
+    try {
+      const payload =
+        returnAddressMode === "same"
+          ? { return_address_same_as_pickup: true }
+          : { return_address_same_as_pickup: false, ...returnAddressForm };
+      const res = await createAdminShipment(rma.id || id, "OUTBOUND", payload);
+      if (!res?.data?.id) {
+        setActionError("Shipment was not created — no shipment returned by server.");
+      } else if (!res.data.awb_code) {
+        setActionError(
+          `Shipment record created, but courier assignment failed: ${res.data.pickup_error || "no AWB assigned"}. Use Retry Shipment in the Shipments tab.`,
+        );
+        setShowShipBack(false);
+      } else {
+        setActionMessage("Shipment created and courier assigned — item is on its way back to the dealer.");
+        setShowShipBack(false);
+      }
+      load();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleRetryPickup = async (shipmentId, direction) => {
+    setActing(true);
+    setActionError("");
+    setActionMessage("");
+    try {
+      if (direction === "OUTBOUND") {
+        await retryOutboundShipment(shipmentId);
+      } else {
+        await retryPickupForShipment(shipmentId);
+      }
+      setActionMessage("Retried successfully.");
+      load();
+    } catch (err) {
+      setActionError(err.message);
     } finally {
       setActing(false);
     }
@@ -131,6 +281,11 @@ export default function AdminRmaDetailPage() {
       ) : error ? (
         <div style={{ padding: "2rem", color: "var(--text-muted)" }}>{error}</div>
       ) : !rma ? null : (
+        (() => {
+        const TABS = rma.repair
+          ? [BASE_TABS[0], "Repair", ...BASE_TABS.slice(1)]
+          : BASE_TABS;
+        return (
         <div className={styles.page}>
           <div className={styles.topRow}>
             <button className={styles.backBtn} onClick={() => router.back()}>
@@ -143,6 +298,58 @@ export default function AdminRmaDetailPage() {
               <h2>{rma.rma_number}</h2>
               <span className={`${styles.badge} ${statusClass(rma.status)}`}>{rma.status}</span>
             </div>
+            {actionError && (
+              <div
+                style={{
+                  width: "100%",
+                  padding: "0.6rem 0.85rem",
+                  borderRadius: "8px",
+                  background: "rgba(220, 38, 38, 0.1)",
+                  border: "1px solid var(--danger, #dc2626)",
+                  color: "var(--danger, #dc2626)",
+                  fontSize: "0.85rem",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: "0.75rem",
+                }}
+              >
+                <span>{actionError}</span>
+                <button
+                  onClick={() => setActionError("")}
+                  style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", fontSize: "1rem", lineHeight: 1 }}
+                  aria-label="Dismiss"
+                >
+                  ×
+                </button>
+              </div>
+            )}
+            {actionMessage && (
+              <div
+                style={{
+                  width: "100%",
+                  padding: "0.6rem 0.85rem",
+                  borderRadius: "8px",
+                  background: "rgba(22, 163, 74, 0.1)",
+                  border: "1px solid var(--success, #16a34a)",
+                  color: "var(--success, #16a34a)",
+                  fontSize: "0.85rem",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: "0.75rem",
+                }}
+              >
+                <span>{actionMessage}</span>
+                <button
+                  onClick={() => setActionMessage("")}
+                  style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", fontSize: "1rem", lineHeight: 1 }}
+                  aria-label="Dismiss"
+                >
+                  ×
+                </button>
+              </div>
+            )}
             {rma.status === "Pending Approval" && (
               <div style={{ display: "flex", gap: "0.5rem" }}>
                 <button
@@ -175,7 +382,7 @@ export default function AdminRmaDetailPage() {
                 </button>
               </div>
             )}
-            {rma.status === "Repair Pending" && (
+            {rma.status === "In Aeidth, Repair Pending" && (
               <div style={{ display: "flex", gap: "0.5rem" }}>
                 <button
                   className={styles.linkBtn}
@@ -187,7 +394,119 @@ export default function AdminRmaDetailPage() {
                 </button>
               </div>
             )}
+            {rma.status === "Under Repair" && (
+              <div style={{ display: "flex", gap: "0.5rem" }}>
+                <button
+                  className={styles.linkBtn}
+                  style={{ border: "1px solid var(--border)" }}
+                  disabled={acting}
+                  onClick={handleCompleteRepair}
+                >
+                  Mark Completed
+                </button>
+                <button
+                  className={styles.linkBtn}
+                  style={{ border: "1px solid var(--border)" }}
+                  disabled={acting}
+                  onClick={handleMarkUnrepairable}
+                >
+                  Mark Unrepairable
+                </button>
+              </div>
+            )}
+            {rma.status === "In Progress" && !showShipBack && (
+              <div style={{ display: "flex", gap: "0.5rem" }}>
+                <button
+                  className={styles.linkBtn}
+                  style={{ border: "1px solid var(--border)" }}
+                  disabled={acting}
+                  onClick={() => setShowShipBack(true)}
+                >
+                  Ship Back
+                </button>
+              </div>
+            )}
           </div>
+
+          {rma.status === "In Progress" && showShipBack && (
+            <div className={styles.card} style={{ padding: "1.25rem", marginBottom: "1rem" }}>
+              <h4 style={{ marginBottom: "0.75rem" }}>Ship repaired item back to dealer</h4>
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem", marginBottom: "0.75rem" }}>
+                <label style={{ display: "flex", gap: "0.5rem", alignItems: "flex-start" }}>
+                  <input
+                    type="radio"
+                    checked={returnAddressMode === "same"}
+                    onChange={() => setReturnAddressMode("same")}
+                  />
+                  <span>
+                    Same address it came from
+                    {rma.pickup_address && (
+                      <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: "0.2rem" }}>
+                        {rma.pickup_address.address_line1}, {rma.pickup_address.city},{" "}
+                        {rma.pickup_address.state} - {rma.pickup_address.pincode}
+                      </div>
+                    )}
+                  </span>
+                </label>
+                <label style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                  <input
+                    type="radio"
+                    checked={returnAddressMode === "manual"}
+                    onChange={() => setReturnAddressMode("manual")}
+                  />
+                  <span>Enter a different address</span>
+                </label>
+              </div>
+
+              {returnAddressMode === "manual" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", maxWidth: 420, marginBottom: "0.75rem" }}>
+                  <input
+                    placeholder="Address line 1"
+                    value={returnAddressForm.return_address_line1}
+                    onChange={(e) => setReturnAddressForm({ ...returnAddressForm, return_address_line1: e.target.value })}
+                    style={{ padding: "0.5rem", borderRadius: "6px", border: "1px solid var(--border)", background: "var(--surface)", color: "inherit" }}
+                  />
+                  <input
+                    placeholder="City"
+                    value={returnAddressForm.return_address_city}
+                    onChange={(e) => setReturnAddressForm({ ...returnAddressForm, return_address_city: e.target.value })}
+                    style={{ padding: "0.5rem", borderRadius: "6px", border: "1px solid var(--border)", background: "var(--surface)", color: "inherit" }}
+                  />
+                  <input
+                    placeholder="State"
+                    value={returnAddressForm.return_address_state}
+                    onChange={(e) => setReturnAddressForm({ ...returnAddressForm, return_address_state: e.target.value })}
+                    style={{ padding: "0.5rem", borderRadius: "6px", border: "1px solid var(--border)", background: "var(--surface)", color: "inherit" }}
+                  />
+                  <input
+                    placeholder="Pincode"
+                    value={returnAddressForm.return_address_pincode}
+                    onChange={(e) => setReturnAddressForm({ ...returnAddressForm, return_address_pincode: e.target.value })}
+                    style={{ padding: "0.5rem", borderRadius: "6px", border: "1px solid var(--border)", background: "var(--surface)", color: "inherit" }}
+                  />
+                </div>
+              )}
+
+              <div style={{ display: "flex", gap: "0.5rem" }}>
+                <button
+                  className={styles.linkBtn}
+                  style={{ border: "1px solid var(--border)" }}
+                  disabled={acting}
+                  onClick={handleShipBack}
+                >
+                  {acting ? "Shipping…" : "Confirm & Ship"}
+                </button>
+                <button
+                  className={styles.linkBtn}
+                  style={{ border: "1px solid var(--border)" }}
+                  disabled={acting}
+                  onClick={() => setShowShipBack(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className={styles.card}>
             <div className={styles.tabsWrap}>
@@ -289,9 +608,9 @@ export default function AdminRmaDetailPage() {
                                   style={{ border: "1px solid var(--border)" }}
                                   disabled={acting}
                                   title={s.pickup_error || undefined}
-                                  onClick={() => handleRetryPickup(s.id)}
+                                  onClick={() => handleRetryPickup(s.id, s.direction)}
                                 >
-                                  Retry Pickup
+                                  {s.direction === "OUTBOUND" ? "Retry Shipment" : "Retry Pickup"}
                                 </button>
                                 {s.pickup_error && (
                                   <div
@@ -337,10 +656,10 @@ export default function AdminRmaDetailPage() {
                             <button
                               className={styles.viewBtn}
                               disabled={acting}
-                              onClick={() => handleRetryPickup(s.id)}
+                              onClick={() => handleRetryPickup(s.id, s.direction)}
                               style={{ marginTop: "0.5rem" }}
                             >
-                              Retry Pickup
+                              {s.direction === "OUTBOUND" ? "Retry Shipment" : "Retry Pickup"}
                             </button>
                             {s.pickup_error && (
                               <div
@@ -360,6 +679,62 @@ export default function AdminRmaDetailPage() {
                   </div>
                 </>
               )
+            )}
+
+            {tab === "Repair" && rma.repair && (
+              <div style={{ padding: "1.25rem", display: "flex", flexDirection: "column", gap: "1rem", maxWidth: 480 }}>
+                <div className={styles.metaRow}>
+                  <span>Technician: <strong>{rma.repair.technician_name || "—"}</strong></span>
+                  <span>Started: <strong>{rma.repair.started_at || "—"}</strong></span>
+                </div>
+                <div>
+                  <label className={styles.label} style={{ display: "block", marginBottom: "0.35rem" }}>Diagnosis</label>
+                  <textarea
+                    rows={3}
+                    style={{ width: "100%", padding: "0.5rem", borderRadius: "6px", border: "1px solid var(--border)", background: "var(--surface)", color: "inherit" }}
+                    value={repairForm.diagnosis}
+                    disabled={rma.status !== "Under Repair" || acting}
+                    onChange={(e) => setRepairForm({ ...repairForm, diagnosis: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className={styles.label} style={{ display: "block", marginBottom: "0.35rem" }}>Parts Used</label>
+                  <textarea
+                    rows={2}
+                    style={{ width: "100%", padding: "0.5rem", borderRadius: "6px", border: "1px solid var(--border)", background: "var(--surface)", color: "inherit" }}
+                    value={repairForm.parts_used}
+                    disabled={rma.status !== "Under Repair" || acting}
+                    onChange={(e) => setRepairForm({ ...repairForm, parts_used: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className={styles.label} style={{ display: "block", marginBottom: "0.35rem" }}>Repair Notes</label>
+                  <textarea
+                    rows={3}
+                    style={{ width: "100%", padding: "0.5rem", borderRadius: "6px", border: "1px solid var(--border)", background: "var(--surface)", color: "inherit" }}
+                    value={repairForm.repair_notes}
+                    disabled={rma.status !== "Under Repair" || acting}
+                    onChange={(e) => setRepairForm({ ...repairForm, repair_notes: e.target.value })}
+                  />
+                </div>
+                {rma.status === "Under Repair" && (
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                    <button
+                      className={styles.linkBtn}
+                      style={{ border: "1px solid var(--border)" }}
+                      disabled={acting}
+                      onClick={handleSaveRepairProgress}
+                    >
+                      {acting ? "Saving…" : "Save Progress"}
+                    </button>
+                    {repairSaved && (
+                      <span style={{ fontSize: "0.8rem", color: "var(--success, #16a34a)" }}>
+                        Saved
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
             )}
 
             {tab === "Attachments" && (
@@ -398,6 +773,8 @@ export default function AdminRmaDetailPage() {
             )}
           </div>
         </div>
+        );
+        })()
       )}
     </DashboardLayout>
   );

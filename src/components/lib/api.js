@@ -189,6 +189,11 @@ export const retryPickupForShipment = (shipmentId) =>
     method: "POST",
   });
 
+export const retryOutboundShipment = (shipmentId) =>
+  authRequest(`/admin/shipments/${shipmentId}/retry-outbound`, {
+    method: "POST",
+  });
+
 // ── Admin: Repairs ────────────────────────────────────────────────
 export const getAdminRepairs = (status = "") =>
   authRequest(`/admin/repairs${status ? `?status=${status}` : ""}`);
@@ -199,7 +204,33 @@ export const startAdminRepair = (rma_id, technician_name) =>
     body: JSON.stringify({ technician_name }),
   });
 
+export const updateAdminRepair = (rma_id, fields) => {
+  console.log("UPDATE");
+  return authRequest(`/admin/repairs/${rma_id}`, {
+    method: "PUT",
+    body: JSON.stringify(fields),
+  });
+};
+
+export const completeAdminRepair = (rma_id, repair_notes) =>
+  authRequest(`/admin/repairs/${rma_id}/complete`, {
+    method: "PUT",
+    body: JSON.stringify({ repair_notes }),
+  });
+
+export const markAdminRepairUnrepairable = (rma_id, repair_notes) =>
+  authRequest(`/admin/repairs/${rma_id}/unrepairable`, {
+    method: "PUT",
+    body: JSON.stringify({ repair_notes }),
+  });
+
 // ── Admin: Shipments ─────────────────────────────────────────────
+export const createAdminShipment = (rma_id, direction, returnAddress = {}) =>
+  authRequest(`/admin/shipments/${rma_id}`, {
+    method: "POST",
+    body: JSON.stringify({ direction, ...returnAddress }),
+  });
+
 export const getAdminShipments = (status = "", direction = "") => {
   const params = new URLSearchParams();
   if (status) params.set("status", status);
