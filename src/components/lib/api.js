@@ -111,6 +111,15 @@ export const trackShipment = (trackingNumber) =>
 export const getNotifications = () => authRequest("/dealers/notifications");
 export const markNotificationsRead = () =>
   authRequest("/dealers/notifications/mark-read", { method: "POST" });
+export const markNotificationRead = (id) =>
+  authRequest(`/notifications/${id}/read`, { method: "PUT" });
+
+// ── Admin Notifications ────────────────────────────────────────
+export const getAdminNotifications = () => authRequest("/admin/notifications");
+export const markAdminNotificationsRead = () =>
+  authRequest("/admin/notifications/read-all", { method: "PUT" });
+export const markAdminNotificationRead = (id) =>
+  authRequest(`/admin/notifications/${id}/read`, { method: "PUT" });
 
 // ── Profile ─────────────────────────────────────────────────────
 export const getProfile = () => authRequest("/dealers/profile");

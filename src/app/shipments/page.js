@@ -48,7 +48,16 @@ function ShipmentsContent() {
   };
 
   function statusClass(s) {
-    const m = { "In Transit": styles.inTransit, "Delivered": styles.delivered, "Pending": styles.pending };
+    const m = {
+      "Pending": styles.pending,
+      "Pickup Scheduled": styles.pending,
+      "Picked Up": styles.pickedUp,
+      "In Transit": styles.inTransit,
+      "Out for Delivery": styles.outForDelivery,
+      "Delivered": styles.delivered,
+      "Failed Delivery": styles.failed,
+      "Cancelled": styles.cancelled,
+    };
     return m[s] || "";
   }
 

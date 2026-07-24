@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useTheme } from "./ThemeProvider";
 import Sidebar from "./Sidebar";
 import { getAdminRole } from "../hooks/useAuth";
+import { useNotifications } from "../hooks/useNotifications";
 import styles from "./DashboardLayout.module.scss";
 
 const DEALER_PAGE_TITLES = {
@@ -18,7 +19,6 @@ const DEALER_PAGE_TITLES = {
 
 export default function DashboardLayout({
   children,
-  notifCount = 0,
   nav,
   logoutPath = "/login",
   pageTitles = DEALER_PAGE_TITLES,
@@ -31,6 +31,7 @@ export default function DashboardLayout({
   const [dealerName, setDealerName] = useState(defaultName);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const { unreadCount } = useNotifications();
 
   useEffect(() => {
     const name = localStorage.getItem(nameStorageKey);
@@ -68,7 +69,7 @@ export default function DashboardLayout({
   return (
     <div className={styles.shell}>
       <Sidebar
-        notifCount={notifCount}
+        notifCount={unreadCount}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         {...(visibleNav ? { nav: visibleNav } : {})}

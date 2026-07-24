@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from "react";
 import DashboardLayout from "../../components/ui/DashboardLayout";
-import { getNotifications, markNotificationsRead } from "../../components/lib/api";
+import {
+  getNotifications,
+  markNotificationsRead,
+  markNotificationRead,
+} from "../../components/lib/api";
+import { broadcastNotificationsChanged } from "../../components/hooks/useNotifications";
 import styles from "./page.module.scss";
 
 function typeStyle(type) {
@@ -45,12 +50,13 @@ export default function NotificationsPage() {
   const handleMarkAll = async () => {
     try { await markNotificationsRead(); } catch {}
     setNotifs((n) => n.map((x) => ({ ...x, read: true })));
+    broadcastNotificationsChanged();
   };
 
   const unread = notifs.filter((n) => !n.read).length;
 
   return (
-    <DashboardLayout notifCount={unread}>
+    <DashboardLayout>
       <div className={styles.page}>
         <div className={styles.header}>
           <h2>Notifications {unread > 0 && `(${unread} unread)`}</h2>
@@ -72,7 +78,12 @@ export default function NotificationsPage() {
                 <div
                   key={n.id}
                   className={`${styles.notifItem} ${!n.read ? styles.unread : ""}`}
-                  onClick={() => setNotifs((prev) => prev.map((x) => x.id === n.id ? { ...x, read: true } : x))}
+                  onClick={() => {
+                    if (n.read) return;
+                    setNotifs((prev) => prev.map((x) => x.id === n.id ? { ...x, read: true } : x));
+                    broadcastNotificationsChanged(-1);
+                    markNotificationRead(n.id).catch(() => {});
+                  }}
                 >
                   <div className={`${styles.notifDot} ${typeStyle(n.type)}`}>
                     <TypeIcon type={n.type} />

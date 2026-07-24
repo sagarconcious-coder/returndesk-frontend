@@ -27,11 +27,13 @@ const STATUS_OPTIONS = TABS.filter((t) => t.value).map((t) => t.value);
 function statusClass(status) {
   const map = {
     Pending: styles.pendingApproval,
+    "Pickup Scheduled": styles.pendingApproval,
     "Picked Up": styles.pickup,
     "In Transit": styles.inProgress,
     "Out for Delivery": styles.inProgress,
     Delivered: styles.completed,
     "Failed Delivery": styles.rejected,
+    Cancelled: styles.rejected,
   };
   return map[status] || "";
 }

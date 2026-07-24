@@ -30,6 +30,11 @@ function statusClass(status) {
     "Pending Approval": styles.pendingApproval,
     "Pending Pickup": styles.pickup,
     "Pickup Scheduled": styles.pickup,
+    "Picked Up": styles.pickup,
+    "In Transit": styles.pickup,
+    "Out for Delivery": styles.pickup,
+    "In Aeidth": styles.pickup,
+    "Delivery Failed": styles.rejected,
   };
   return map[status] || "";
 }

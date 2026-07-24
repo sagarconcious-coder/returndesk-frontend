@@ -16,6 +16,11 @@ function statusClass(status) {
     "Pending Approval": styles.pendingApproval,
     "Pending Pickup": styles.pickup,
     "Pickup Scheduled": styles.pickup,
+    "Picked Up": styles.pickup,
+    "In Transit": styles.pickup,
+    "Out for Delivery": styles.pickup,
+    "In Aeidth": styles.pickup,
+    "Delivery Failed": styles.rejected,
   };
   return map[status] || styles.pending;
 }
@@ -110,6 +115,7 @@ export default function DashboardPage() {
   const [stats, setStats] = useState(null);
   const [recentRmas, setRecentRmas] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [dealerName, setDealerName] = useState("Tech Solutions");
 
   useEffect(() => {
@@ -120,54 +126,10 @@ export default function DashboardPage() {
       .then(([s, r]) => {
         setStats(s.data);
         setRecentRmas(r.data || []);
+        setError(null);
       })
       .catch(() => {
-        // fallback demo data
-        setStats({
-          total: 24,
-          pendingApproval: 3,
-          inProgress: 7,
-          completed: 10,
-          rejected: 2,
-          pendingPickup: 5,
-        });
-        setRecentRmas([
-          {
-            rma_number: "RMA-2024-0013",
-            product: "Charger 7kW",
-            serial_number: "CH7XW24050012",
-            status: "In Progress",
-            created_at: "15 May 2024",
-          },
-          {
-            rma_number: "RMA-2024-0012",
-            product: "Charger 22kW",
-            serial_number: "CH22XW24050008",
-            status: "Approved",
-            created_at: "15 May 2024",
-          },
-          {
-            rma_number: "RMA-2024-0011",
-            product: "Charger 7kW",
-            serial_number: "CH7XW24050015",
-            status: "Under Repair",
-            created_at: "14 May 2024",
-          },
-          {
-            rma_number: "RMA-2024-0010",
-            product: "Charger 22kW",
-            serial_number: "CH22XW24040014",
-            status: "Completed",
-            created_at: "14 May 2024",
-          },
-          {
-            rma_number: "RMA-2024-0009",
-            product: "Charger 7kW",
-            serial_number: "CH7XW24040016",
-            status: "Rejected",
-            created_at: "10 May 2024",
-          },
-        ]);
+        setError("Couldn't load your dashboard. Please try again.");
       })
       .finally(() => setLoading(false));
   }, []);
@@ -246,40 +208,49 @@ export default function DashboardPage() {
           </div>
         </div>
 
+        {error && !loading && (
+          <div className={styles.empty} role="alert">
+            {error}
+          </div>
+        )}
+
         {/* Stats */}
-        <div className={styles.statsGrid}>
-          {loading
-            ? Array(6)
-                .fill(0)
-                .map((_, i) => (
-                  <div key={i} className={styles.statCard}>
-                    <div
-                      className={styles.statIcon}
-                      style={{ background: "var(--border-light)" }}
-                    />
-                    <div className={styles.statBody}>
+        {!error && (
+          <div className={styles.statsGrid}>
+            {loading
+              ? Array(6)
+                  .fill(0)
+                  .map((_, i) => (
+                    <div key={i} className={styles.statCard}>
                       <div
-                        className={styles.skeleton}
-                        style={{ width: 40, height: 24, marginBottom: 6 }}
+                        className={styles.statIcon}
+                        style={{ background: "var(--border-light)" }}
                       />
-                      <div className={styles.skeleton} style={{ width: 80 }} />
+                      <div className={styles.statBody}>
+                        <div
+                          className={styles.skeleton}
+                          style={{ width: 40, height: 24, marginBottom: 6 }}
+                        />
+                        <div className={styles.skeleton} style={{ width: 80 }} />
+                      </div>
+                    </div>
+                  ))
+              : STATS.map((s) => (
+                  <div key={s.key} className={styles.statCard}>
+                    <div className={`${styles.statIcon} ${styles[s.color]}`}>
+                      {s.icon}
+                    </div>
+                    <div className={styles.statBody}>
+                      <div className={styles.statValue}>{s.value}</div>
+                      <div className={styles.statLabel}>{s.label}</div>
                     </div>
                   </div>
-                ))
-            : STATS.map((s) => (
-                <div key={s.key} className={styles.statCard}>
-                  <div className={`${styles.statIcon} ${styles[s.color]}`}>
-                    {s.icon}
-                  </div>
-                  <div className={styles.statBody}>
-                    <div className={styles.statValue}>{s.value}</div>
-                    <div className={styles.statLabel}>{s.label}</div>
-                  </div>
-                </div>
-              ))}
-        </div>
+                ))}
+          </div>
+        )}
 
         {/* Main content row */}
+        {!error && (
         <div className={styles.row}>
           {/* Recent RMAs */}
           <div className={styles.card}>
@@ -412,6 +383,7 @@ export default function DashboardPage() {
             </div>
           </div>
         </div>
+        )}
       </div>
     </DashboardLayout>
   );

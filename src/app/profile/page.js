@@ -9,18 +9,6 @@ import {
 } from "../../components/lib/api";
 import styles from "./page.module.scss";
 
-const DEMO = {
-  name: "Rahul Sharma",
-  email: "dealer@example.com",
-  mobile: "+91 98765 43210",
-  business_name: "Tech Solutions",
-  address_line1: "123, Industrial Area",
-  city: "Mumbai",
-  state: "Maharashtra",
-  pincode: "400001",
-  gst_number: "27AABCT1332L1ZS",
-};
-
 function EyeIcon({ open }) {
   return open ? (
     <svg
@@ -51,7 +39,9 @@ function EyeIcon({ open }) {
 }
 
 export default function ProfilePage() {
-  const [profile, setProfile] = useState(DEMO);
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [profileMsg, setProfileMsg] = useState("");
   const [profileErr, setProfileErr] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
@@ -68,8 +58,14 @@ export default function ProfilePage() {
 
   useEffect(() => {
     getProfile()
-      .then((r) => setProfile(r.data))
-      .catch(() => {});
+      .then((r) => {
+        setProfile(r.data);
+        setLoadError("");
+      })
+      .catch(() =>
+        setLoadError("Couldn't load your profile. Please try again."),
+      )
+      .finally(() => setLoading(false));
   }, []);
 
   const handleProfileSave = async (e) => {
@@ -98,6 +94,10 @@ export default function ProfilePage() {
     }
     setSavingPwd(true);
     try {
+      console.log(
+        "password is being Changed...................................",
+      );
+
       await changePassword({
         current_password: pwd.current,
         new_password: pwd.new,
@@ -105,6 +105,7 @@ export default function ProfilePage() {
       setPwdMsg("Password changed successfully.");
       setPwd({ current: "", new: "", confirm: "" });
     } catch (err) {
+      console.log("ERROR...............................................");
       setPwdErr(err.message);
     } finally {
       setSavingPwd(false);
@@ -112,6 +113,39 @@ export default function ProfilePage() {
   };
 
   const togglePwd = (key) => setShowPwd((s) => ({ ...s, [key]: !s[key] }));
+
+  if (loading) {
+    return (
+      <DashboardLayout>
+        <div className={styles.page}>
+          <div className={styles.header}>
+            <h2>Profile</h2>
+          </div>
+          <div style={{ padding: "2rem", color: "var(--text-muted)" }}>
+            Loading…
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  if (loadError || !profile) {
+    return (
+      <DashboardLayout>
+        <div className={styles.page}>
+          <div className={styles.header}>
+            <h2>Profile</h2>
+          </div>
+          <div
+            style={{ padding: "2rem", color: "var(--text-muted)" }}
+            role="alert"
+          >
+            {loadError || "Couldn't load your profile. Please try again."}
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
 
   return (
     <DashboardLayout>

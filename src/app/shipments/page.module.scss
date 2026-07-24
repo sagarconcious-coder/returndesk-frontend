@@ -172,9 +172,13 @@
   padding: 0.2rem 0.6rem; border-radius: 20px;
   font-size: 0.72rem; font-weight: 600; white-space: nowrap;
 
-  &.inTransit { background: var(--status-pickup-bg);   color: var(--status-pickup-text); }
-  &.delivered  { background: var(--status-approved-bg); color: var(--status-approved-text); }
-  &.pending    { background: var(--status-pending-bg);  color: var(--status-pending-text); }
+  &.pending       { background: var(--status-pending-bg);  color: var(--status-pending-text); }
+  &.pickedUp      { background: var(--status-pickup-bg);   color: var(--status-pickup-text); }
+  &.inTransit     { background: var(--status-progress-bg); color: var(--status-progress-text); }
+  &.outForDelivery{ background: var(--status-progress-bg); color: var(--status-progress-text); }
+  &.delivered     { background: var(--status-approved-bg); color: var(--status-approved-text); }
+  &.failed        { background: var(--status-rejected-bg); color: var(--status-rejected-text); }
+  &.cancelled     { background: var(--status-rejected-bg); color: var(--status-rejected-text); }
 }
 
 .linkBtn {
