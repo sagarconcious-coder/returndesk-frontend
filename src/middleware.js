@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/register", "/verify-otp", "/admin/login"];
+const PUBLIC_PATHS = [
+  "/login",
+  "/register",
+  "/verify-otp",
+  "/forgot-password",
+  "/admin/login",
+];
 
 // Reads the `role` claim without verifying the signature — routing convenience
 // only. The backend independently verifies + enforces the real JWT on every

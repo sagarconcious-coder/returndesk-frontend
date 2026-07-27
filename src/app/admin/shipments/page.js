@@ -15,6 +15,7 @@ import styles from "../../rmas/page.module.scss";
 const TABS = [
   { label: "All", value: "" },
   { label: "Not Shipped", value: "NOT_SHIPPED" },
+  { label: "Pickup Scheduled", value: "SCHEDULED" },
   { label: "Picked Up", value: "PICKED_UP" },
   { label: "In Transit", value: "IN_TRANSIT" },
   { label: "Out for Delivery", value: "OUT_FOR_DELIVERY" },
@@ -118,12 +119,43 @@ function PickupRequestPanel({ onClose, onDone }) {
   );
 }
 
+function labelFor(value) {
+  const map = {
+    NOT_SHIPPED: "Pending",
+    SCHEDULED: "Pickup Scheduled",
+    PICKED_UP: "Picked Up",
+    IN_TRANSIT: "In Transit",
+    OUT_FOR_DELIVERY: "Out for Delivery",
+    DELIVERED: "Delivered",
+    FAILED_DELIVERY: "Failed Delivery",
+  };
+  return map[value] || value;
+}
+
+// Mirrors the backend's SHIPMENT_TRANSITIONS state machine so the dropdown
+// only offers moves the API will actually accept.
+const NEXT_STATUSES = {
+  NOT_SHIPPED: ["SCHEDULED", "CANCELLED"],
+  SCHEDULED: ["PICKED_UP", "CANCELLED"],
+  PICKED_UP: ["IN_TRANSIT"],
+  IN_TRANSIT: ["OUT_FOR_DELIVERY", "FAILED_DELIVERY"],
+  OUT_FOR_DELIVERY: ["DELIVERED", "FAILED_DELIVERY"],
+  FAILED_DELIVERY: ["OUT_FOR_DELIVERY"],
+  DELIVERED: [],
+  CANCELLED: [],
+};
+
 function EditShipmentRow({ shipment, onDone }) {
+  const currentStatus =
+    STATUS_OPTIONS.find((s) => shipment.status === labelFor(s)) || "NOT_SHIPPED";
+  const selectableStatuses = [
+    currentStatus,
+    ...(NEXT_STATUSES[currentStatus] || []).filter((s) => s !== "CANCELLED"),
+  ];
+
   const [carrier, setCarrier] = useState(shipment.courier || "");
   const [tracking, setTracking] = useState(shipment.tracking || "");
-  const [status, setStatus] = useState(
-    STATUS_OPTIONS.find((s) => shipment.status === labelFor(s)) || "NOT_SHIPPED",
-  );
+  const [status, setStatus] = useState(currentStatus);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -163,7 +195,7 @@ function EditShipmentRow({ shipment, onDone }) {
         onChange={(e) => setStatus(e.target.value)}
         style={{ padding: "0.3rem 0.5rem", fontSize: "0.78rem", border: "1px solid var(--border)", borderRadius: 6 }}
       >
-        {STATUS_OPTIONS.map((s) => (
+        {selectableStatuses.map((s) => (
           <option key={s} value={s}>{labelFor(s)}</option>
         ))}
       </select>
@@ -173,18 +205,6 @@ function EditShipmentRow({ shipment, onDone }) {
       {error && <span style={{ color: "var(--danger, red)", fontSize: "0.75rem" }}>{error}</span>}
     </div>
   );
-}
-
-function labelFor(value) {
-  const map = {
-    NOT_SHIPPED: "Pending",
-    PICKED_UP: "Picked Up",
-    IN_TRANSIT: "In Transit",
-    OUT_FOR_DELIVERY: "Out for Delivery",
-    DELIVERED: "Delivered",
-    FAILED_DELIVERY: "Failed Delivery",
-  };
-  return map[value] || value;
 }
 
 export default function AdminShipmentsPage() {

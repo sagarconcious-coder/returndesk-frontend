@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import DashboardLayout from "@/components/ui/DashboardLayout";
 import ADMIN_NAV, { ADMIN_PAGE_TITLES } from "@/components/ui/adminNav";
 import {
@@ -32,6 +32,7 @@ function statusClass(status) {
 
 export default function AdminDealerDetailPage() {
   const { id } = useParams();
+  const router = useRouter();
   const [dealer, setDealer] = useState(null);
   const [rmas, setRmas] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -122,6 +123,19 @@ export default function AdminDealerDetailPage() {
       defaultName="Admin"
     >
       <div className={styles.page}>
+        <button className={styles.backBtn} onClick={() => router.back()}>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+          Back
+        </button>
         <div className={styles.header}>
           <h2>{dealer.full_name}</h2>
         </div>

@@ -61,7 +61,7 @@ export default function LoginPage() {
           <div className={styles.inputGroup}>
             <div className={styles.forgotRow}>
               <label>Password</label>
-              <Link href="#" className={styles.forgotLink}>
+              <Link href="/forgot-password" className={styles.forgotLink}>
                 Forgot Password?
               </Link>
             </div>

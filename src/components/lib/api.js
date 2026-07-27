@@ -57,6 +57,18 @@ export const loginAdmin = (email, password) =>
     redirectOn401: false,
   });
 
+export const forgotPassword = (email) =>
+  request("/dealers/forgot-password", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+
+export const resetPassword = (email, otp, new_password) =>
+  request("/dealers/reset-password", {
+    method: "POST",
+    body: JSON.stringify({ email, otp, new_password }),
+  });
+
 // ── Helpers ─────────────────────────────────────────────────────
 const getTokenFromCookie = () => {
   if (typeof window === "undefined") return null;

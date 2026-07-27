@@ -123,7 +123,10 @@ export default function AdminDealersPage() {
                   {dealers.map((d) => (
                     <tr key={d.id}>
                       <td>
-                        <Link href={`/admin/dealers/${d.id}`}>
+                        <Link
+                          href={`/admin/dealers/${d.id}`}
+                          className={styles.rmaLink}
+                        >
                           {d.full_name}
                         </Link>
                       </td>

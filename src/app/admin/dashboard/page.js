@@ -15,10 +15,59 @@ import {
 import styles from "../../dashboard/page.module.scss";
 
 const STAT_CONFIG = [
-  { key: "pendingDealers", label: "Pending Dealers", color: "gray", href: "/admin/dealers" },
-  { key: "pendingRmas", label: "Pending RMAs", color: "orange", href: "/admin/rmas" },
-  { key: "activeRepairs", label: "Active Repairs", color: "blue", href: "/admin/repairs" },
-  { key: "openShipments", label: "Open Shipments", color: "purple", href: "/admin/shipments" },
+  {
+    key: "pendingDealers",
+    label: "Pending Dealers",
+    color: "gray",
+    href: "/admin/dealers",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </svg>
+    ),
+  },
+  {
+    key: "pendingRmas",
+    label: "Pending RMAs",
+    color: "orange",
+    href: "/admin/rmas",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+        <polyline points="14 2 14 8 20 8" />
+        <line x1="12" y1="11" x2="12" y2="15" />
+        <line x1="10" y1="13" x2="14" y2="13" />
+      </svg>
+    ),
+  },
+  {
+    key: "activeRepairs",
+    label: "Active Repairs",
+    color: "blue",
+    href: "/admin/repairs",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+      </svg>
+    ),
+  },
+  {
+    key: "openShipments",
+    label: "Open Shipments",
+    color: "purple",
+    href: "/admin/shipments",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="1" y="3" width="15" height="13" />
+        <polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
+        <circle cx="5.5" cy="18.5" r="2.5" />
+        <circle cx="18.5" cy="18.5" r="2.5" />
+      </svg>
+    ),
+  },
 ];
 
 function statusClass(status) {
@@ -164,7 +213,9 @@ export default function AdminDashboardPage() {
                   ))
               : STAT_CONFIG.map((s) => (
                   <Link key={s.key} href={s.href} className={styles.statCard}>
-                    <div className={`${styles.statIcon} ${styles[s.color]}`} />
+                    <div className={`${styles.statIcon} ${styles[s.color]}`}>
+                      {s.icon}
+                    </div>
                     <div className={styles.statBody}>
                       <div className={styles.statValue}>{stats[s.key]}</div>
                       <div

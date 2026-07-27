@@ -151,6 +151,7 @@ export default function AdminAdminsPage() {
               }}
             >
               <input
+                className={styles.formInput}
                 placeholder="Name"
                 value={form.name}
                 onChange={(e) =>
@@ -159,6 +160,7 @@ export default function AdminAdminsPage() {
                 required
               />
               <input
+                className={styles.formInput}
                 type="email"
                 placeholder="Email"
                 value={form.email}
@@ -168,6 +170,7 @@ export default function AdminAdminsPage() {
                 required
               />
               <input
+                className={styles.formInput}
                 type="password"
                 placeholder="Password"
                 value={form.password}
@@ -177,6 +180,7 @@ export default function AdminAdminsPage() {
                 required
               />
               <select
+                className={styles.formInput}
                 value={form.role}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, role: e.target.value }))
@@ -191,7 +195,7 @@ export default function AdminAdminsPage() {
                 </p>
               )}
               <button
-                className={styles.viewBtn}
+                className={styles.btnPrimary}
                 type="submit"
                 disabled={creating}
               >
@@ -226,6 +230,8 @@ export default function AdminAdminsPage() {
                     <td>{a.email}</td>
                     <td>
                       <select
+                        className={styles.formInput}
+                        style={{ width: "auto" }}
                         value={a.role}
                         disabled={actingId === a.id}
                         onChange={(e) => handleRoleChange(a.id, e.target.value)}
