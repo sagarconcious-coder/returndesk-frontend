@@ -60,6 +60,24 @@ const ADMIN_NAV = [
           </svg>
         ),
       },
+      {
+        label: "Products",
+        href: "/admin/products",
+        icon: (
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+            <line x1="12" y1="22.08" x2="12" y2="12" />
+          </svg>
+        ),
+      },
     ],
   },
   {
@@ -124,6 +142,23 @@ const ADMIN_NAV = [
         ),
       },
       {
+        label: "Account",
+        href: "/admin/account",
+        icon: (
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+        ),
+      },
+      {
         label: "Admins",
         href: "/admin/admins",
         superAdminOnly: true,
@@ -149,10 +184,12 @@ export const ADMIN_PAGE_TITLES = {
   "/admin/dashboard": "Dashboard",
   "/admin/dealers": "Dealers",
   "/admin/rmas": "RMAs",
+  "/admin/products": "Products",
   "/admin/repairs": "Repairs",
   "/admin/shipments": "Shipments",
   "/admin/notifications": "Notifications",
   "/admin/admins": "Admins",
+  "/admin/account": "Account",
 };
 
 export default ADMIN_NAV;

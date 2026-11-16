@@ -9,6 +9,13 @@ import styles from "./page.module.scss";
 
 const TABS = ["Details", "Status History", "Shipments", "Attachments"];
 
+const REPAIR_STATUS_LABELS = {
+  PENDING: "Pending",
+  IN_PROGRESS: "In Progress",
+  COMPLETED: "Completed",
+  UNREPAIRABLE: "Unrepairable",
+};
+
 function statusClass(status) {
   const map = {
     "In Progress": styles.inProgress,
@@ -25,7 +32,8 @@ function statusClass(status) {
     "Picked Up": styles.pickup,
     "Out for Delivery": styles.inTransit,
     "In Aeidth": styles.pickup,
-    "Delivery Failed": styles.rejected,
+    "Failed Delivery": styles.rejected,
+    Cancelled: styles.rejected,
   };
   return map[status] || "";
 }
@@ -113,7 +121,7 @@ export default function RmaDetailPage() {
         <div className={styles.card}>
           <div className={styles.tabsWrap}>
             <div className={styles.tabs}>
-              {TABS.map((t) => (
+              {(rma.repair ? [TABS[0], "Repair", ...TABS.slice(1)] : TABS).map((t) => (
                 <button
                   key={t}
                   className={`${styles.tab} ${tab === t ? styles.active : ""}`}
@@ -134,8 +142,8 @@ export default function RmaDetailPage() {
                   {[
                     ["Product", rma.product],
                     ["Serial Number", rma.serial_number],
-                    ["Purchase Date", rma.purchase_date],
                     ["Warranty Status", rma.warranty_status],
+                    ["Warranty Expiry", rma.warranty_expiry || "—"],
                   ].map(([label, value]) => (
                     <div key={label} className={styles.detailRow}>
                       <span className={styles.label}>{label}</span>
@@ -148,7 +156,6 @@ export default function RmaDetailPage() {
                   {[
                     ["Issue Type", rma.issue_type],
                     ["Description", rma.issue_description],
-                    ["Priority", rma.priority],
                   ].map(([label, value]) => (
                     <div key={label} className={styles.detailRow}>
                       <span className={styles.label}>{label}</span>
@@ -157,6 +164,12 @@ export default function RmaDetailPage() {
                   ))}
                 </div>
               </div>
+              {rma.rejection_reason && (
+                <div className={styles.detailSection} style={{ marginTop: "1rem" }}>
+                  <h4>Rejection Reason</h4>
+                  <p style={{ fontSize: "0.875rem", lineHeight: 1.5 }}>{rma.rejection_reason}</p>
+                </div>
+              )}
               <div className={styles.metaRow}>
                 <span>
                   Created On: <strong>{rma.created_at}</strong>
@@ -166,6 +179,39 @@ export default function RmaDetailPage() {
                 </span>
               </div>
             </>
+          )}
+
+          {/* Repair — shown once the warehouse has started working on the unit */}
+          {tab === "Repair" && rma.repair && (
+            <div className={styles.detailsGrid}>
+              <div className={styles.detailSection}>
+                <h4>Repair Status</h4>
+                {[
+                  ["Status", REPAIR_STATUS_LABELS[rma.repair.status] || rma.repair.status],
+                  ["Technician", rma.repair.technician_name || "—"],
+                  ["Started", rma.repair.started_at || "—"],
+                  ["Completed", rma.repair.completed_at || "—"],
+                ].map(([label, value]) => (
+                  <div key={label} className={styles.detailRow}>
+                    <span className={styles.label}>{label}</span>
+                    <span className={styles.value}>{value}</span>
+                  </div>
+                ))}
+              </div>
+              <div className={styles.detailSection}>
+                <h4>Repair Details</h4>
+                {[
+                  ["Diagnosis", rma.repair.diagnosis || "—"],
+                  ["Parts Used", rma.repair.parts_used || "—"],
+                  ["Notes", rma.repair.repair_notes || "—"],
+                ].map(([label, value]) => (
+                  <div key={label} className={styles.detailRow}>
+                    <span className={styles.label}>{label}</span>
+                    <span className={styles.value}>{value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
 
           {/* Status History */}

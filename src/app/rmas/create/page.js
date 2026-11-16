@@ -8,22 +8,13 @@ import {
   createRma,
   presignUpload,
   uploadFileToS3,
-  getShippingEstimate,
   getProfile,
+  verifyProduct,
 } from "../../../components/lib/api";
 import styles from "./page.module.scss";
 
 const STEPS = ["Product Info", "Attachments", "Review & Submit"];
 
-const PRODUCTS = [
-  "Charger 7kW",
-  "Charger 22kW",
-  "Charger 50kW",
-  "Cable Type 2",
-  "Cable CCS2",
-  "Adapter",
-  "BMS 48V",
-];
 const ISSUE_TYPES = [
   "Not powering on",
   "Overheating",
@@ -48,27 +39,6 @@ function formatDate(iso) {
   });
 }
 
-// TODO: replace with a real GET /products/verify/:serial lookup once a product/warranty registry exists on the backend.
-function mockVerifySerial(serial) {
-  let hash = 0;
-  for (let i = 0; i < serial.length; i++)
-    hash = (hash * 31 + serial.charCodeAt(i)) >>> 0;
-
-  const product = PRODUCTS[hash % PRODUCTS.length];
-  const purchase = new Date();
-  purchase.setDate(purchase.getDate() - (hash % 700));
-  const expiry = new Date(purchase);
-  expiry.setFullYear(expiry.getFullYear() + 2);
-  const underWarranty = expiry.getTime() > Date.now();
-
-  return {
-    product,
-    purchase_date: purchase.toISOString().split("T")[0],
-    warranty_status: underWarranty ? "Under Warranty" : "Out of Warranty",
-    warranty_expiry: expiry.toISOString().split("T")[0],
-  };
-}
-
 function CheckIcon() {
   return (
     <svg
@@ -84,10 +54,9 @@ function CheckIcon() {
   );
 }
 ////////////////////////////////////// Function to decide if charge applies
-
-const isChargable = (f, v) =>
-  v?.warranty_status === "Out of Warranty" ||
-  f.issue_type === "Physical damage";
+const MAX_UPLOAD_SIZE = 10 * 1024 * 1024;
+const MAX_FILES = 5;
+const isChargable = (f, v) => v?.warranty_status === "Out of Warranty" || f.issue_type === "Physical damage";
 
 export default function CreateRmaPage() {
   const [step, setStep] = useState(0);
@@ -98,7 +67,7 @@ export default function CreateRmaPage() {
   const [agreed, setAgreed] = useState(false);
   const fileInputRef = useRef(null);
   const [drag, setDrag] = useState(false);
-
+  const [fileError, setFileError] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [verified, setVerified] = useState(null);
   const [scanning, setScanning] = useState(false);
@@ -108,14 +77,9 @@ export default function CreateRmaPage() {
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
 
-  const [shippingEstimate, setShippingEstimate] = useState(null);
-  const [estimateLoading, setEstimateLoading] = useState(false);
-  const [estimateError, setEstimateError] = useState("");
-
   const [form, setForm] = useState({
     product_name: "",
     product_serial: "",
-    purchase_date: "",
     warranty_status: "",
     warranty_expiry: "",
     issue_type: "",
@@ -135,58 +99,61 @@ export default function CreateRmaPage() {
       .catch(() => setProfileAddress(null));
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const fetchEstimate = async () => {
-      if (!isChargable(form, verified)) {
-        setShippingEstimate(null);
-        setEstimateError("");
-        return;
-      }
-      setEstimateLoading(true);
-      setEstimateError("");
-      try {
-        const res = await getShippingEstimate();
-        if (!cancelled) setShippingEstimate(res.data);
-      } catch (err) {
-        if (!cancelled)
-          setEstimateError(err.message || "Could not fetch shipping estimate");
-      } finally {
-        if (!cancelled) setEstimateLoading(false);
-      }
-    };
-
-    fetchEstimate();
-    return () => {
-      cancelled = true;
-    };
-  }, [form, verified]);
+  ////////////////////////////////////// Handle verifying of product's expiry
   const handleVerify = async () => {
-    if (!form.product_serial.trim()) return;
+    const serialNum = form.product_serial.trim();
+    if (!serialNum) return;
     setVerifying(true);
     setVerified(null);
-    // simulate a lookup round-trip
-    await new Promise((r) => setTimeout(r, 700));
-    const result = mockVerifySerial(form.product_serial.trim());
-    setForm((f) => ({
-      ...f,
-      product_name: result.product,
-      purchase_date: result.purchase_date,
-      warranty_status: result.warranty_status,
-      warranty_expiry: result.warranty_expiry,
-    }));
-    setVerified(result);
-    setVerifying(false);
+    setError("");
+
+    try {
+      ///////////////////////// Check the DB for the record of the product
+      const res = await verifyProduct(serialNum);
+      const result = {
+        product: res.data.product_name,
+        warranty_status: res.data.warranty_status,
+        warranty_expiry: res.data.warranty_expiry,
+        has_open_rma: !!res.data.has_open_rma,
+        open_rma_number: res.data.open_rma_number || null,
+      };
+      setForm((f) => ({
+        ...f,
+        product_name: result.product,
+        warranty_status: result.warranty_status,
+        warranty_expiry: result.warranty_expiry,
+      }));
+      setVerified(result);
+    } catch (err) {
+      setError(err.message || "Could not verify this serial number.");
+    } finally {
+      setVerifying(false);
+    }
   };
 
   const startRecording = async () => {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    setError("");
+    let stream;
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+        throw new Error("Voice recording isn't supported in this browser.");
+      }
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (err) {
+      setError(
+        err?.name === "NotAllowedError"
+          ? "Microphone access was blocked. Allow it in your browser settings to record a voice note."
+          : err?.name === "NotFoundError"
+            ? "No microphone was found on this device."
+            : err?.message || "Couldn't start recording.",
+      );
+      return;
+    }
     const recorder = new MediaRecorder(stream);
     audioChunksRef.current = [];
     recorder.ondataavailable = (e) => audioChunksRef.current.push(e.data);
     recorder.onstop = () => {
-      const blob = new Blob(audioChunksRef.current, { type: "audio/webm" });
+      const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || "audio/webm" });
       setAudioNote({ blob, url: URL.createObjectURL(blob) });
       stream.getTracks().forEach((t) => t.stop());
     };
@@ -214,13 +181,68 @@ export default function CreateRmaPage() {
     setVerified(null);
     setScanning(false);
   };
+  // Patch one file entry by id. If the file was removed mid-upload, nothing matches → no-op.
+  const updateItem = (id, patch) => setFiles((list) => list.map((it) => (it.id === id ? { ...it, ...patch } : it)));
 
-  const addFiles = (incoming) => {
-    const arr = Array.from(incoming).slice(0, 5 - files.length);
-    setFiles((f) => [...f, ...arr]);
+  // presign → PUT to S3 → remember the key. Used for first upload AND Retry.
+  const uploadItem = async (id, file) => {
+    updateItem(id, { status: "uploading", error: "" });
+    try {
+      const presign = await presignUpload(file.name, file.type, file.size);
+      await uploadFileToS3(presign.data.upload_url, file);
+      ////// Update each item in files
+      //   {
+      //   id: crypto.randomUUID(),
+      //   file,
+      //   status: "done", // like change status to done
+      //   key: presign.data.key, the key updated from the presign(got from the server)
+      //   file_url: null,  // same with the file_url ( jo bhi backend server ne bheji)
+      //   error: "",
+      // }
+      updateItem(id, { status: "done", key: presign.data.key, file_url: presign.data.file_url });
+    } catch (err) {
+      updateItem(id, { status: "failed", error: err.message || "Upload failed" });
+    }
   };
 
-  const removeFile = (i) => setFiles((f) => f.filter((_, idx) => idx !== i));
+  const addFiles = (incoming) => {
+    const picked = Array.from(incoming);
+    const tooBig = picked.filter((f) => f.size > MAX_UPLOAD_SIZE);
+    const ok = picked.filter((f) => f.size <= MAX_UPLOAD_SIZE);
+
+    const slots = Math.max(0, MAX_FILES - files.length);
+    const accepted = ok.slice(0, slots);
+    const overLimit = ok.length - accepted.length;
+
+    const messages = [];
+    if (tooBig.length) {
+      messages.push(
+        `${tooBig.map((f) => f.name).join(", ")} ${tooBig.length > 1 ? "are" : "is"} larger than 10 MB and ${tooBig.length > 1 ? "were" : "was"} not added.`,
+      );
+    }
+    if (overLimit > 0) {
+      messages.push(
+        `You can attach up to ${MAX_FILES} files — ${overLimit} file${overLimit > 1 ? "s were" : " was"} not added.`,
+      );
+    }
+    setFileError(messages.join(" "));
+
+    const items = accepted.map((file) => ({
+      id: crypto.randomUUID(),
+      file,
+      status: "uploading",
+      key: null,
+      file_url: null,
+      error: "",
+    }));
+    setFiles((f) => [...f, ...items]);
+    items.forEach((it) => uploadItem(it.id, it.file));
+  };
+
+  const removeFile = (id) => {
+    setFiles((f) => f.filter((it) => it.id !== id));
+    setFileError("");
+  };
 
   const handleDrop = (e) => {
     e.preventDefault();
@@ -228,54 +250,40 @@ export default function CreateRmaPage() {
     addFiles(e.dataTransfer.files);
   };
 
+  ///////////////////////////// Function to handle submit of RMA
   const handleSubmit = async () => {
     setError("");
+
+    // Don't submit while uploads are still running or have failed
+    if (files.some((f) => f.status === "uploading")) {
+      setError("Please wait for uploads to finish");
+      return;
+    }
+    // Don't submit if some file is failed to upload
+    if (files.some((f) => f.status === "failed")) {
+      setError("Some files failed to upload. Retry or remove them.");
+      return;
+    }
     setLoading(true);
     try {
-      ////////////////////////////// Upload function
-      const uploadOne = async (file, kind = "file") => {
-        const presign = await presignUpload(
-          file.name,
-          file.type || "application/octet-stream",
-          file.size,
-        );
-        await uploadFileToS3(presign.data.upload_url, file);
-        return { file_name: file.name, file_url: presign.data.file_url, kind };
-      };
+      // Photos were already uploaded to tmp/ on drop — just send their keys
+      const attachments = files.map((f) => ({
+        kind: "file",
+        file_name: f.file.name,
+        key: f.key,
+      }));
 
-      ///////////////////////////////// Actually Uploading
-      const attachments = await Promise.all([
-        ...files.map((f) => uploadOne(f)),
-        ...(audioNote
-          ? [
-              uploadOne(
-                new File([audioNote.blob], "voice-note.webm", {
-                  type: "audio/webm",
-                }),
-                "audio",
-              ),
-            ]
-          : []),
-      ]);
+      // Voice note is recorded, not dropped, so upload it now
+      if (audioNote) {
+        const type = audioNote.blob.type.split(";")[0] || "audio/webm";
+        const name = type === "audio/mp4" ? "voice-note.m4a" : "voice-note.webm";
+        const presign = await presignUpload(name, type, audioNote.blob.size);
+        await uploadFileToS3(presign.data.upload_url, new File([audioNote.blob], name, { type }));
+        attachments.push({ file_name: name, key: presign.data.key, kind: "audio" });
+      }
 
-      //   {
-      //     file_name: "image.jpg",
-      //     file_url: "https://...",
-      //     kind: "file"
-      //   },
-      //   {
-      //     file_name: "video.mp4",
-      //     file_url: "https://...",
-      //     kind: "file"
-      //   },
-      //   {
-      //     file_name: "invoice.pdf",
-      //     file_url: "https://...",
-      //     kind: "file"
-      //   }
-      // ]
       const res = await createRma({ ...form, attachments });
-      setRmaNumber(res.data?.rma_number || "RMA-2024-0014");
+      setRmaNumber(res.data?.rma_number || "");
       setSubmitted(true);
     } catch (err) {
       setError(err.message || "Something went wrong while submitting the RMA.");
@@ -290,7 +298,6 @@ export default function CreateRmaPage() {
     setForm({
       product_name: "",
       product_serial: "",
-      purchase_date: "",
       warranty_status: "",
       warranty_expiry: "",
       issue_type: "",
@@ -311,17 +318,10 @@ export default function CreateRmaPage() {
     if (step === 0) {
       const pickupAddressOk =
         form.pickup_same_as_profile ||
-        (form.pickup_address_line1 &&
-          form.pickup_city &&
-          form.pickup_state &&
-          form.pickup_pincode);
-      return (
-        verified &&
-        form.product_serial &&
-        form.issue_type &&
-        form.issue_description &&
-        pickupAddressOk
-      );
+        (form.pickup_address_line1 && form.pickup_city && form.pickup_state && form.pickup_pincode);
+      const warrantyOk = verified?.warranty_status === "Under Warranty";
+      if (verified?.has_open_rma) return false; // one open RMA per unit
+      return warrantyOk && form.product_serial && form.issue_type && form.issue_description && pickupAddressOk;
     }
     if (step === 1) return true;
     return agreed;
@@ -337,8 +337,14 @@ export default function CreateRmaPage() {
                 <CheckIcon />
               </div>
               <h3>RMA Submitted Successfully!</h3>
-              <p>Your RMA number is</p>
-              <div className={styles.rmaNum}>{rmaNumber}</div>
+              {rmaNumber ? (
+                <>
+                  <p>Your RMA number is</p>
+                  <div className={styles.rmaNum}>{rmaNumber}</div>
+                </>
+              ) : (
+                <p>You can find it under My RMAs.</p>
+              )}
               <p
                 style={{
                   fontSize: "0.83rem",
@@ -348,10 +354,7 @@ export default function CreateRmaPage() {
               >
                 We will review your request and get back to you soon.
               </p>
-              <div
-                className={styles.successActions}
-                style={{ marginTop: "1.5rem" }}
-              >
+              <div className={styles.successActions} style={{ marginTop: "1.5rem" }}>
                 <Link href="/rmas" className={styles.btnPrimary}>
                   Go to My RMAs
                 </Link>
@@ -373,12 +376,8 @@ export default function CreateRmaPage() {
         <div className={styles.stepper}>
           {STEPS.map((label, i) => (
             <Fragment key={label}>
-              <div
-                className={`${styles.step} ${i === step ? styles.active : i < step ? styles.done : ""}`}
-              >
-                <div className={styles.stepNum}>
-                  {i < step ? <CheckIcon /> : i + 1}
-                </div>
+              <div className={`${styles.step} ${i === step ? styles.active : i < step ? styles.done : ""}`}>
+                <div className={styles.stepNum}>{i < step ? <CheckIcon /> : i + 1}</div>
                 <span className={styles.stepLabel}>{label}</span>
               </div>
               {i < STEPS.length - 1 && <div className={styles.stepDivider} />}
@@ -447,32 +446,32 @@ export default function CreateRmaPage() {
                     <span className={styles.value}>{verified.product}</span>
                   </div>
                   <div className={styles.verifyRowItem}>
-                    <span className={styles.label}>Purchase Date</span>
-                    <span className={styles.value}>
-                      {formatDate(verified.purchase_date)}
-                    </span>
-                  </div>
-                  <div className={styles.verifyRowItem}>
                     <span className={styles.label}>Warranty</span>
                     <span
                       className={
-                        verified.warranty_status === "Under Warranty"
-                          ? styles.warrantyOk
-                          : styles.warrantyExpired
+                        verified.warranty_status === "Under Warranty" ? styles.warrantyOk : styles.warrantyExpired
                       }
                     >
-                      {verified.warranty_status === "Under Warranty"
-                        ? "✅"
-                        : "⚠️"}{" "}
-                      {verified.warranty_status}
+                      {verified.warranty_status === "Under Warranty" ? "✅" : "⚠️"} {verified.warranty_status}
                     </span>
                   </div>
                   <div className={styles.verifyRowItem}>
                     <span className={styles.label}>Warranty Expiry</span>
-                    <span className={styles.value}>
-                      {formatDate(verified.warranty_expiry)}
-                    </span>
+                    <span className={styles.value}>{formatDate(verified.warranty_expiry)}</span>
                   </div>
+                  {verified.has_open_rma && (
+                    <div className={styles.issueWarning} role="alert">
+                      {verified.open_rma_number ? (
+                        <>
+                          ⚠️ You already have an open RMA for this product:{" "}
+                          <Link href={`/rmas/${verified.open_rma_number}`}>{verified.open_rma_number}</Link>. A new RMA
+                          can be raised once it is resolved.
+                        </>
+                      ) : (
+                        <>⚠️ This product already has an open RMA. A new one can be raised once it is resolved.</>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -481,11 +480,7 @@ export default function CreateRmaPage() {
                   <label>
                     Issue Type <span className={styles.req}>*</span>
                   </label>
-                  <select
-                    className={styles.select}
-                    value={form.issue_type}
-                    onChange={set("issue_type")}
-                  >
+                  <select className={styles.select} value={form.issue_type} onChange={set("issue_type")}>
                     <option value="">Select issue</option>
                     {ISSUE_TYPES.map((t) => (
                       <option key={t}>{t}</option>
@@ -495,23 +490,12 @@ export default function CreateRmaPage() {
                     <div className={styles.issueWarning}>
                       {form.issue_type === "Physical damage" && (
                         <div>
-                          ⚠️ Physical damage is not covered under warranty.
+                          ⚠️ Physical damage is not covered under warranty. You can still submit this RMA — please
+                          attach clear photos; it will be reviewed by our team and may be rejected.
                         </div>
                       )}
                       {verified?.warranty_status === "Out of Warranty" && (
                         <div>⚠️ This product is out of warranty.</div>
-                      )}
-                      {estimateLoading && (
-                        <div>Calculating return shipment charge…</div>
-                      )}
-                      {estimateError && <div>{estimateError}</div>}
-                      {shippingEstimate && (
-                        <div>
-                          Return shipment charge:{" "}
-                          <strong>₹{shippingEstimate.rate}</strong> via{" "}
-                          {shippingEstimate.courier_name} (est.{" "}
-                          {shippingEstimate.estimated_days} days)
-                        </div>
                       )}
                     </div>
                   )}
@@ -529,9 +513,7 @@ export default function CreateRmaPage() {
                   onChange={set("issue_description")}
                   maxLength={500}
                 />
-                <span className={styles.charCount}>
-                  {form.issue_description.length}/500
-                </span>
+                <span className={styles.charCount}>{form.issue_description.length}/500</span>
               </div>
 
               <div className={styles.field}>
@@ -539,9 +521,7 @@ export default function CreateRmaPage() {
                 {!audioNote ? (
                   <button
                     type="button"
-                    className={
-                      recording ? styles.btnRecordActive : styles.btnRecord
-                    }
+                    className={recording ? styles.btnRecordActive : styles.btnRecord}
                     onClick={recording ? stopRecording : startRecording}
                   >
                     {recording ? "■ Stop Recording" : "🎤 Record Voice Note"}
@@ -549,11 +529,7 @@ export default function CreateRmaPage() {
                 ) : (
                   <div className={styles.audioPreview}>
                     <audio controls src={audioNote.url} />
-                    <button
-                      type="button"
-                      className={styles.removeBtn}
-                      onClick={removeAudioNote}
-                    >
+                    <button type="button" className={styles.removeBtn} onClick={removeAudioNote}>
                       <svg
                         viewBox="0 0 24 24"
                         fill="none"
@@ -579,15 +555,13 @@ export default function CreateRmaPage() {
                     type="radio"
                     name="pickup_address_choice"
                     checked={form.pickup_same_as_profile}
-                    onChange={() =>
-                      setForm((f) => ({ ...f, pickup_same_as_profile: true }))
-                    }
+                    onChange={() => setForm((f) => ({ ...f, pickup_same_as_profile: true }))}
                   />
                   Same as my registered address
                   {form.pickup_same_as_profile && profileAddress && (
                     <span style={{ marginLeft: "0.4rem" }}>
-                      — {profileAddress.address_line1}, {profileAddress.city},{" "}
-                      {profileAddress.state} {profileAddress.pincode}
+                      — {profileAddress.address_line1}, {profileAddress.city}, {profileAddress.state}{" "}
+                      {profileAddress.pincode}
                     </span>
                   )}
                 </label>
@@ -596,9 +570,7 @@ export default function CreateRmaPage() {
                     type="radio"
                     name="pickup_address_choice"
                     checked={!form.pickup_same_as_profile}
-                    onChange={() =>
-                      setForm((f) => ({ ...f, pickup_same_as_profile: false }))
-                    }
+                    onChange={() => setForm((f) => ({ ...f, pickup_same_as_profile: false }))}
                   />
                   Use a different pickup address
                 </label>
@@ -657,11 +629,7 @@ export default function CreateRmaPage() {
               <Link href="/rmas" className={styles.btnBack}>
                 Cancel
               </Link>
-              <button
-                className={styles.btnNext}
-                onClick={() => setStep(1)}
-                disabled={!canNext()}
-              >
+              <button className={styles.btnNext} onClick={() => setStep(1)} disabled={!canNext()}>
                 Next →
               </button>
             </div>
@@ -673,10 +641,7 @@ export default function CreateRmaPage() {
           <div className={styles.card}>
             <div className={styles.cardHeader}>
               <h3>Attachments</h3>
-              <p>
-                Upload relevant files (Invoice, Images, Videos, etc.) — max 10
-                MB each
-              </p>
+              <p>Upload relevant files (Invoice, Images, Videos, etc.) — max 10 MB each</p>
             </div>
             <div className={styles.cardBody}>
               <div
@@ -708,15 +673,19 @@ export default function CreateRmaPage() {
                   type="file"
                   multiple
                   style={{ display: "none" }}
-                  onChange={(e) => addFiles(e.target.files)}
+                  onChange={(e) => {
+                    addFiles(e.target.files);
+                    e.target.value = "";
+                  }}
                   accept="image/*,.pdf,.mp4,.mov"
                 />
               </div>
+              {fileError && <p className={styles.error}>{fileError}</p>}
 
               {files.length > 0 && (
                 <div className={styles.fileList}>
-                  {files.map((file, i) => (
-                    <div key={i} className={styles.fileItem}>
+                  {files.map((file) => (
+                    <div key={file.id} className={styles.fileItem}>
                       <svg
                         viewBox="0 0 24 24"
                         fill="none"
@@ -728,13 +697,36 @@ export default function CreateRmaPage() {
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                         <polyline points="14 2 14 8 20 8" />
                       </svg>
-                      <span className={styles.fileName}>{file.name}</span>
-                      <span className={styles.fileSize}>
-                        {formatBytes(file.size)}
+                      <span className={styles.fileName}>
+                        {file.file.name}
+                        {file.status === "failed" && (
+                          <span style={{ display: "block", fontSize: "0.72rem", color: "var(--status-rejected-text)", fontWeight: 400 }}>
+                            {file.error || "Upload failed"}
+                          </span>
+                        )}
                       </span>
+                      <span className={styles.fileSize}>
+                        {file.status === "uploading"
+                          ? "Uploading…"
+                          : file.status === "failed"
+                            ? ""
+                            : formatBytes(file.file.size)}
+                      </span>
+                      {file.status === "failed" && (
+                        <button
+                          type="button"
+                          className={styles.btnOutline}
+                          style={{ padding: "0.2rem 0.6rem", fontSize: "0.75rem" }}
+                          onClick={() => uploadItem(file.id, file.file)}
+                        >
+                          Retry
+                        </button>
+                      )}
                       <button
+                        type="button"
                         className={styles.removeBtn}
-                        onClick={() => removeFile(i)}
+                        aria-label={`Remove ${file.file.name}`}
+                        onClick={() => removeFile(file.id)}
                       >
                         <svg
                           viewBox="0 0 24 24"
@@ -778,17 +770,8 @@ export default function CreateRmaPage() {
                   {[
                     ["Product", form.product_name],
                     ["Serial Number", form.product_serial],
-                    [
-                      "Purchase Date",
-                      form.purchase_date ? formatDate(form.purchase_date) : "—",
-                    ],
                     ["Warranty Status", form.warranty_status || "—"],
-                    [
-                      "Warranty Expiry",
-                      form.warranty_expiry
-                        ? formatDate(form.warranty_expiry)
-                        : "—",
-                    ],
+                    ["Warranty Expiry", form.warranty_expiry ? formatDate(form.warranty_expiry) : "—"],
                   ].map(([label, value]) => (
                     <div key={label} className={styles.reviewRow}>
                       <span className={styles.label}>{label}</span>
@@ -839,10 +822,8 @@ export default function CreateRmaPage() {
                           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                           <polyline points="14 2 14 8 20 8" />
                         </svg>
-                        <span className={styles.fileName}>{f.name}</span>
-                        <span className={styles.fileSize}>
-                          {formatBytes(f.size)}
-                        </span>
+                        <span className={styles.fileName}>{f.file.name}</span>
+                        <span className={styles.fileSize}>{formatBytes(f.file.size)}</span>
                       </div>
                     ))}
                   </div>
@@ -852,21 +833,13 @@ export default function CreateRmaPage() {
               {audioNote && (
                 <div className={styles.reviewSection}>
                   <h4>Audio Description</h4>
-                  <audio
-                    controls
-                    src={audioNote.url}
-                    style={{ width: "100%" }}
-                  />
+                  <audio controls src={audioNote.url} style={{ width: "100%" }} />
                 </div>
               )}
 
               <label className={styles.checkRow}>
-                <input
-                  type="checkbox"
-                  checked={agreed}
-                  onChange={(e) => setAgreed(e.target.checked)}
-                />
-                I confirm that all information provided is accurate.
+                <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />I confirm that
+                all information provided is accurate.
               </label>
 
               {error && <p className={styles.error}>{error}</p>}
@@ -875,11 +848,7 @@ export default function CreateRmaPage() {
               <button className={styles.btnBack} onClick={() => setStep(1)}>
                 ← Back
               </button>
-              <button
-                className={styles.btnNext}
-                onClick={handleSubmit}
-                disabled={!agreed || loading}
-              >
+              <button className={styles.btnNext} onClick={handleSubmit} disabled={!agreed || loading}>
                 {loading ? "Submitting…" : "Submit RMA"}
               </button>
             </div>
@@ -887,12 +856,7 @@ export default function CreateRmaPage() {
         )}
       </div>
 
-      {scanning && (
-        <SerialScanner
-          onDetected={handleScanned}
-          onClose={() => setScanning(false)}
-        />
-      )}
+      {scanning && <SerialScanner onDetected={handleScanned} onClose={() => setScanning(false)} />}
     </DashboardLayout>
   );
 }
