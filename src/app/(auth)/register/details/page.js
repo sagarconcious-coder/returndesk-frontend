@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { registerDealer } from "../../../../components/lib/api";
 import styles from "../../../../styles/auth.module.scss";
+import { ADDRESS_INPUT_PROPS, PINCODE_INPUT_PROPS, MOBILE_INPUT_PROPS } from "../../../../components/lib/address";
 
 function RegisterDetailsForm() {
   const router = useRouter();
@@ -101,6 +102,7 @@ function RegisterDetailsForm() {
                 <input
                   className={styles.input}
                   name="mobile"
+                  {...MOBILE_INPUT_PROPS}
                   type="tel"
                   placeholder="9876543210"
                   value={form.mobile}
@@ -137,6 +139,7 @@ function RegisterDetailsForm() {
                 <input
                   className={styles.input}
                   name="address_line1"
+                  {...ADDRESS_INPUT_PROPS}
                   placeholder="123 Main St"
                   value={form.address_line1}
                   onChange={handleChange}
@@ -173,6 +176,7 @@ function RegisterDetailsForm() {
                 <input
                   className={styles.input}
                   name="pincode"
+                  {...PINCODE_INPUT_PROPS}
                   placeholder="400001"
                   value={form.pincode}
                   onChange={handleChange}

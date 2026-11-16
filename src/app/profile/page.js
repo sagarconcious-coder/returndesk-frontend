@@ -11,6 +11,7 @@ import {
 import { removeToken } from "../../components/hooks/useAuth";
 import { disconnectSocket } from "../../components/lib/socket";
 import styles from "./page.module.scss";
+import { ADDRESS_INPUT_PROPS, PINCODE_INPUT_PROPS, MOBILE_INPUT_PROPS } from "../../components/lib/address";
 
 function EyeIcon({ open }) {
   return open ? (
@@ -220,6 +221,7 @@ export default function ProfilePage() {
                   <input
                     className={styles.input}
                     value={profile.mobile || ""}
+                    {...MOBILE_INPUT_PROPS}
                     onChange={(e) =>
                       setProfile((p) => ({ ...p, mobile: e.target.value }))
                     }
@@ -230,6 +232,7 @@ export default function ProfilePage() {
                   <input
                     className={styles.input}
                     value={profile.address_line1 || ""}
+                    {...ADDRESS_INPUT_PROPS}
                     onChange={(e) =>
                       setProfile((p) => ({
                         ...p,
@@ -265,6 +268,7 @@ export default function ProfilePage() {
                   <input
                     className={styles.input}
                     value={profile.pincode || ""}
+                    {...PINCODE_INPUT_PROPS}
                     onChange={(e) =>
                       setProfile((p) => ({ ...p, pincode: e.target.value }))
                     }

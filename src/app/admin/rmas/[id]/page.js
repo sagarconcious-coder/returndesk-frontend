@@ -20,6 +20,7 @@ import {
   createAdminShipment,
 } from "../../../../components/lib/api";
 import styles from "../../../rmas/[id]/page.module.scss";
+import { ADDRESS_INPUT_PROPS, PINCODE_INPUT_PROPS, addressProblems } from "../../../../components/lib/address";
 
 const BASE_TABS = ["Details", "Status History", "Shipments", "Attachments"];
 
@@ -247,8 +248,14 @@ export default function AdminRmaDetailPage() {
     if (returnAddressMode === "manual") {
       const { return_address_line1, return_address_city, return_address_state, return_address_pincode } =
         returnAddressForm;
-      if (!return_address_line1 || !return_address_city || !return_address_state || !return_address_pincode) {
-        setActionError("Please fill in all address fields.");
+      const problems = addressProblems({
+        address_line1: return_address_line1,
+        city: return_address_city,
+        state: return_address_state,
+        pincode: return_address_pincode,
+      });
+      if (problems.length) {
+        setActionError(problems.join(". ") + ".");
         return;
       }
     }
@@ -569,6 +576,7 @@ export default function AdminRmaDetailPage() {
                       <input
                         placeholder="Address line 1"
                         value={returnAddressForm.return_address_line1}
+                        {...ADDRESS_INPUT_PROPS}
                         onChange={(e) =>
                           setReturnAddressForm({
                             ...returnAddressForm,
@@ -620,6 +628,7 @@ export default function AdminRmaDetailPage() {
                       <input
                         placeholder="Pincode"
                         value={returnAddressForm.return_address_pincode}
+                        {...PINCODE_INPUT_PROPS}
                         onChange={(e) =>
                           setReturnAddressForm({
                             ...returnAddressForm,

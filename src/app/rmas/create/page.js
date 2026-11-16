@@ -12,6 +12,7 @@ import {
   verifyProduct,
 } from "../../../components/lib/api";
 import styles from "./page.module.scss";
+import { ADDRESS_INPUT_PROPS, PINCODE_INPUT_PROPS, addressProblems } from "../../../components/lib/address";
 
 const STEPS = ["Product Info", "Attachments", "Review & Submit"];
 
@@ -318,7 +319,12 @@ export default function CreateRmaPage() {
     if (step === 0) {
       const pickupAddressOk =
         form.pickup_same_as_profile ||
-        (form.pickup_address_line1 && form.pickup_city && form.pickup_state && form.pickup_pincode);
+        addressProblems({
+          address_line1: form.pickup_address_line1,
+          city: form.pickup_city,
+          state: form.pickup_state,
+          pincode: form.pickup_pincode,
+        }).length === 0;
       const warrantyOk = verified?.warranty_status === "Under Warranty";
       if (verified?.has_open_rma) return false; // one open RMA per unit
       return warrantyOk && form.product_serial && form.issue_type && form.issue_description && pickupAddressOk;
@@ -585,6 +591,7 @@ export default function CreateRmaPage() {
                         className={styles.input}
                         placeholder="Street, building, area"
                         value={form.pickup_address_line1}
+                        {...ADDRESS_INPUT_PROPS}
                         onChange={set("pickup_address_line1")}
                       />
                     </div>
@@ -618,11 +625,27 @@ export default function CreateRmaPage() {
                         className={styles.input}
                         placeholder="Pincode"
                         value={form.pickup_pincode}
+                        {...PINCODE_INPUT_PROPS}
                         onChange={set("pickup_pincode")}
                       />
                     </div>
                   </div>
                 )}
+                {!form.pickup_same_as_profile &&
+                  (form.pickup_address_line1 || form.pickup_pincode) &&
+                  (() => {
+                    const problems = addressProblems({
+                      address_line1: form.pickup_address_line1,
+                      city: form.pickup_city,
+                      state: form.pickup_state,
+                      pincode: form.pickup_pincode,
+                    });
+                    return problems.length ? (
+                      <div className={styles.issueWarning} style={{ marginTop: "0.5rem" }}>
+                        {problems.join(" · ")}
+                      </div>
+                    ) : null;
+                  })()}
               </div>
             </div>
             <div className={styles.cardFooter}>
