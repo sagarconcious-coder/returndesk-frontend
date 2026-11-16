@@ -19,12 +19,13 @@ accepts any `localhost` / LAN origin automatically.
 
 1. Import this repo in Vercel (framework preset: **Next.js**, no build-setting changes needed).
 2. Set the environment variable for Production (and Preview if you use it):
-   - `NEXT_PUBLIC_API_URL=https://api.yourdomain.com/api`
+   - `NEXT_PUBLIC_API_URL=https://api.support-charger.aeidth.com/api`
 
    It is baked in at build time — redeploy after changing it.
-3. Add your Vercel domain (and custom domain, if any) to the backend's `ALLOWED_ORIGINS`, and to the
-   storage bucket's CORS rules (browsers upload RMA attachments straight to S3/R2).
-4. Optional: add a custom domain in Vercel → Settings → Domains.
+3. Vercel → Settings → Domains: add `support-charger.aeidth.com` and create the CNAME it asks for.
+4. The backend's `ALLOWED_ORIGINS` and the storage bucket's CORS rules must include
+   `https://support-charger.aeidth.com` (browsers upload RMA attachments straight to S3/R2).
+   Add the `*.vercel.app` URL too if you want preview deployments to work against the API.
 
 ## Notes
 
