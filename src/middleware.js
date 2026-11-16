@@ -6,7 +6,11 @@ const PUBLIC_PATHS = [
   "/verify-otp",
   "/forgot-password",
   "/admin/login",
+  "/admin/forgot-password",
 ];
+
+// Admin pages reachable without an admin session
+const ADMIN_PUBLIC_PATHS = ["/admin/login", "/admin/forgot-password"];
 
 // Reads the `role` claim without verifying the signature — routing convenience
 // only. The backend independently verifies + enforces the real JWT on every
@@ -25,8 +29,8 @@ export function middleware(request) {
   const token = request.cookies.get("rd_auth_token")?.value;
   const role = token ? getRole(token) : null;
 
-  const isAdminPath =
-    pathname.startsWith("/admin") && pathname !== "/admin/login";
+  const isAdminPublic = ADMIN_PUBLIC_PATHS.includes(pathname);
+  const isAdminPath = pathname.startsWith("/admin") && !isAdminPublic;
   const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
 
   const isAdminRole = role === "admin" || role === "super_admin";
@@ -38,7 +42,7 @@ export function middleware(request) {
     return NextResponse.next();
   }
 
-  if (pathname === "/admin/login") {
+  if (isAdminPublic) {
     if (token && isAdminRole) {
       return NextResponse.redirect(new URL("/admin/dashboard", request.url));
     }

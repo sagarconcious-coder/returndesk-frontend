@@ -1,8 +1,12 @@
 const TOKEN_KEY = "rd_auth_token";
 const MAX_AGE = 7 * 24 * 60 * 60; // 7 days in seconds
 
-export const saveToken = (token) => {
-  document.cookie = `${TOKEN_KEY}=${token}; path=/; max-age=${MAX_AGE}; SameSite=Lax`;
+// remember = false → session cookie (cleared when the browser closes);
+// remember = true  → persists for the token's 7-day lifetime.
+export const saveToken = (token, { remember = true } = {}) => {
+  const maxAge = remember ? `; max-age=${MAX_AGE}` : "";
+  const secure = typeof window !== "undefined" && window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${TOKEN_KEY}=${token}; path=/${maxAge}; SameSite=Lax${secure}`;
 };
 
 export const getToken = () => {

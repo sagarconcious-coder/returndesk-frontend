@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { loginDealer } from "../../../components/lib/api";
 import { saveToken } from "../../../components/hooks/useAuth";
+import { disconnectSocket } from "../../../components/lib/socket";
 import styles from "../../../styles/auth.module.scss";
 
 export default function LoginPage() {
@@ -16,13 +17,15 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (e) => {
+    e?.preventDefault();
     if (loading) return;
     setError("");
     setLoading(true);
     try {
       const res = await loginDealer(email, password);
-      saveToken(res.data.token);
+      saveToken(res.data.token, { remember });
+      disconnectSocket(); // drop any socket still authenticated as a previous user
       localStorage.setItem("dealerName", res.data.username);
       router.push("/dashboard");
     } catch (err) {
@@ -45,7 +48,7 @@ export default function LoginPage() {
         <h1 className={styles.title}>Welcome Back!</h1>
         <p className={styles.subtitle}>Sign in to your dealer account</p>
 
-        <form className={styles.form} onSubmit={(e) => e.preventDefault()}>
+        <form className={styles.form} onSubmit={handleSubmit}>
           <div className={styles.inputGroup}>
             <label>Email Address</label>
             <input
@@ -88,9 +91,7 @@ export default function LoginPage() {
 
           <button
             className={styles.button}
-            type="button"
-            onClick={handleSubmit}
-            onTouchEnd={handleSubmit}
+            type="submit"
             disabled={loading}
           >
             {loading ? "Signing in…" : "Sign In"}

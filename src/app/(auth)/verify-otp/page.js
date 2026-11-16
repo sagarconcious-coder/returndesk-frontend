@@ -74,6 +74,20 @@ function VerifyOtpForm() {
     }
   };
 
+  if (!email) {
+    return (
+      <div className={styles.container}>
+        <div className={styles.card}>
+          <h1 className={styles.title}>Email missing</h1>
+          <p className={styles.subtitle}>We couldn&apos;t tell which email to verify. Please start again.</p>
+          <button className={styles.button} type="button" onClick={() => router.push("/register")}>
+            Back to Registration
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.container}>
       <div className={styles.card}>

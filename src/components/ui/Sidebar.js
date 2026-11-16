@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { removeToken } from "../hooks/useAuth";
+import { disconnectSocket } from "../lib/socket";
 import styles from "./Sidebar.module.scss";
 
 const DEALER_NAV = [
@@ -147,6 +148,7 @@ export default function Sidebar({
 
   const handleLogout = () => {
     removeToken();
+    disconnectSocket();
     router.push(logoutPath);
   };
 

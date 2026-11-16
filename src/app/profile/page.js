@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import DashboardLayout from "../../components/ui/DashboardLayout";
 import {
   getProfile,
   updateProfile,
   changePassword,
 } from "../../components/lib/api";
+import { removeToken } from "../../components/hooks/useAuth";
+import { disconnectSocket } from "../../components/lib/socket";
 import styles from "./page.module.scss";
 
 function EyeIcon({ open }) {
@@ -39,6 +42,7 @@ function EyeIcon({ open }) {
 }
 
 export default function ProfilePage() {
+  const router = useRouter();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -88,24 +92,30 @@ export default function ProfilePage() {
     e.preventDefault();
     setPwdMsg("");
     setPwdErr("");
+    if (pwd.new.length < 8) {
+      setPwdErr("New password must be at least 8 characters.");
+      return;
+    }
     if (pwd.new !== pwd.confirm) {
       setPwdErr("Passwords do not match.");
       return;
     }
     setSavingPwd(true);
     try {
-      console.log(
-        "password is being Changed...................................",
-      );
-
       await changePassword({
         current_password: pwd.current,
         new_password: pwd.new,
       });
-      setPwdMsg("Password changed successfully.");
       setPwd({ current: "", new: "", confirm: "" });
+      // Changing the password revokes every existing session (incl. this one),
+      // so send the dealer back to log in with the new password.
+      setPwdMsg("Password changed successfully. Please log in again…");
+      setTimeout(() => {
+        removeToken();
+        disconnectSocket();
+        router.push("/login");
+      }, 1500);
     } catch (err) {
-      console.log("ERROR...............................................");
       setPwdErr(err.message);
     } finally {
       setSavingPwd(false);
@@ -197,13 +207,12 @@ export default function ProfilePage() {
                   />
                 </div>
                 <div className={styles.field}>
-                  <label>Contact Person</label>
+                  <label>GST Number</label>
                   <input
                     className={styles.input}
-                    value={profile.name || ""}
-                    onChange={(e) =>
-                      setProfile((p) => ({ ...p, name: e.target.value }))
-                    }
+                    value={profile.gst_number || "—"}
+                    disabled
+                    title="Contact support to change your GST number"
                   />
                 </div>
                 <div className={styles.field}>

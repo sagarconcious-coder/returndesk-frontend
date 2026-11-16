@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
 import { loginAdmin } from "../../../components/lib/api";
 import { saveToken } from "../../../components/hooks/useAuth";
+import { disconnectSocket } from "../../../components/lib/socket";
 import styles from "../../../styles/auth.module.scss";
 
 export default function AdminLoginPage() {
@@ -15,13 +17,16 @@ export default function AdminLoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (e) => {
+    e?.preventDefault();
     if (loading) return;
     setError("");
     setLoading(true);
     try {
       const res = await loginAdmin(email, password);
       saveToken(res.data.token);
+      disconnectSocket(); // drop any socket still authenticated as a previous user
+      localStorage.setItem("adminName", res.data.name || "Admin");
       router.push("/admin/dashboard");
     } catch (err) {
       setError(err.message);
@@ -43,7 +48,7 @@ export default function AdminLoginPage() {
         <h1 className={styles.title}>Admin Sign In</h1>
         <p className={styles.subtitle}>Sign in to the admin console</p>
 
-        <form className={styles.form} onSubmit={(e) => e.preventDefault()}>
+        <form className={styles.form} onSubmit={handleSubmit}>
           <div className={styles.inputGroup}>
             <label>Email Address</label>
             <input
@@ -57,7 +62,12 @@ export default function AdminLoginPage() {
           </div>
 
           <div className={styles.inputGroup}>
-            <label>Password</label>
+            <div className={styles.forgotRow}>
+              <label>Password</label>
+              <Link href="/admin/forgot-password" className={styles.forgotLink}>
+                Forgot Password?
+              </Link>
+            </div>
             <div className={styles.passwordWrap}>
               <input
                 className={styles.input}
@@ -107,9 +117,7 @@ export default function AdminLoginPage() {
 
           <button
             className={styles.button}
-            type="button"
-            onClick={handleSubmit}
-            onTouchEnd={handleSubmit}
+            type="submit"
             disabled={loading}
           >
             {loading ? "Signing in…" : "Sign In"}

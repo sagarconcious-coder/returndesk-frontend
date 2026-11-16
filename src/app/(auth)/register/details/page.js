@@ -1,14 +1,15 @@
 "use client";
 
 import { useState, useEffect, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
+import Link from "next/link";
 import { registerDealer } from "../../../../components/lib/api";
 import styles from "../../../../styles/auth.module.scss";
 
 function RegisterDetailsForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const [token, setToken] = useState("");
+  const [token, setToken] = useState(null); // null = not read yet, "" = missing
 
   useEffect(() => {
     setToken(sessionStorage.getItem("regToken") || "");
@@ -40,6 +41,7 @@ function RegisterDetailsForm() {
     setLoading(true);
     try {
       const { message } = await registerDealer(token, form);
+      sessionStorage.removeItem("regToken");
       setSuccess(message);
       setTimeout(() => router.push("/login?registered=true"), 2500);
     } catch (err) {
@@ -53,131 +55,155 @@ function RegisterDetailsForm() {
     <div className={styles.container}>
       <div className={styles.card}>
         <div className={styles.logo}>
-          <div className={styles.logoIcon}>
-            <span>A</span>
-          </div>
-          <span className={styles.logoName}>Aeidth</span>
+          <Image src="/logo.png" alt="Aeidth" width={64} height={64} />
           <span className={styles.logoTagline}>
             RMA &amp; Repair Management
           </span>
         </div>
-        <h1 className={styles.title}>Complete Registration</h1>
-        <p className={styles.subtitle}>Fill in your business details</p>
-        <form className={styles.form} onSubmit={handleSubmit} autoComplete="off">
-          <div className={styles.inputGroup}>
-            <label>Full Name</label>
-            <input
-              className={styles.input}
-              name="full_name"
-              placeholder="John Doe"
-              value={form.full_name}
-              onChange={handleChange}
+        {token === "" ? (
+          <>
+            <h1 className={styles.title}>Verification required</h1>
+            <p className={styles.subtitle}>
+              Your email verification has expired or is missing. Please verify
+              your email again to continue.
+            </p>
+            <Link
+              href="/register"
+              className={styles.button}
+              style={{ textAlign: "center" }}
+            >
+              Start Registration
+            </Link>
+          </>
+        ) : (
+          <>
+            <h1 className={styles.title}>Complete Registration</h1>
+            <p className={styles.subtitle}>Fill in your business details</p>
+            <form
+              className={styles.form}
+              onSubmit={handleSubmit}
               autoComplete="off"
-              required
-            />
-          </div>
-          <div className={styles.inputGroup}>
-            <label>Mobile Number</label>
-            <input
-              className={styles.input}
-              name="mobile"
-              type="tel"
-              placeholder="9876543210"
-              value={form.mobile}
-              onChange={handleChange}
-              autoComplete="off"
-            />
-          </div>
-          <div className={styles.inputGroup}>
-            <label>Password</label>
-            <input
-              className={styles.input}
-              name="password"
-              type="password"
-              placeholder="••••••••••"
-              value={form.password}
-              onChange={handleChange}
-              autoComplete="new-password"
-              required
-            />
-          </div>
-          <div className={styles.inputGroup}>
-            <label>Business Name</label>
-            <input
-              className={styles.input}
-              name="business_name"
-              placeholder="Tech Repairs Pvt Ltd"
-              value={form.business_name}
-              onChange={handleChange}
-              autoComplete="off"
-            />
-          </div>
-          <div className={styles.inputGroup}>
-            <label>Address Line</label>
-            <input
-              className={styles.input}
-              name="address_line1"
-              placeholder="123 Main St"
-              value={form.address_line1}
-              onChange={handleChange}
-              autoComplete="off"
-              required
-            />
-          </div>
-          <div className={styles.inputGroup}>
-            <label>City</label>
-            <input
-              className={styles.input}
-              name="city"
-              placeholder="Mumbai"
-              value={form.city}
-              onChange={handleChange}
-              autoComplete="off"
-              required
-            />
-          </div>
-          <div className={styles.inputGroup}>
-            <label>State</label>
-            <input
-              className={styles.input}
-              name="state"
-              placeholder="Maharashtra"
-              value={form.state}
-              onChange={handleChange}
-              autoComplete="off"
-              required
-            />
-          </div>
-          <div className={styles.inputGroup}>
-            <label>Pincode</label>
-            <input
-              className={styles.input}
-              name="pincode"
-              placeholder="400001"
-              value={form.pincode}
-              onChange={handleChange}
-              autoComplete="off"
-              required
-            />
-          </div>
+            >
+              <div className={styles.inputGroup}>
+                <label>Full Name</label>
+                <input
+                  className={styles.input}
+                  name="full_name"
+                  placeholder="John Doe"
+                  value={form.full_name}
+                  onChange={handleChange}
+                  autoComplete="off"
+                  required
+                />
+              </div>
+              <div className={styles.inputGroup}>
+                <label>Mobile Number</label>
+                <input
+                  className={styles.input}
+                  name="mobile"
+                  type="tel"
+                  placeholder="9876543210"
+                  value={form.mobile}
+                  onChange={handleChange}
+                  autoComplete="off"
+                />
+              </div>
+              <div className={styles.inputGroup}>
+                <label>Password</label>
+                <input
+                  className={styles.input}
+                  name="password"
+                  type="password"
+                  placeholder="••••••••••"
+                  value={form.password}
+                  onChange={handleChange}
+                  autoComplete="new-password"
+                  required
+                />
+              </div>
+              <div className={styles.inputGroup}>
+                <label>Business Name</label>
+                <input
+                  className={styles.input}
+                  name="business_name"
+                  placeholder="Tech Repairs Pvt Ltd"
+                  value={form.business_name}
+                  onChange={handleChange}
+                  autoComplete="off"
+                />
+              </div>
+              <div className={styles.inputGroup}>
+                <label>Address Line</label>
+                <input
+                  className={styles.input}
+                  name="address_line1"
+                  placeholder="123 Main St"
+                  value={form.address_line1}
+                  onChange={handleChange}
+                  autoComplete="off"
+                  required
+                />
+              </div>
+              <div className={styles.inputGroup}>
+                <label>City</label>
+                <input
+                  className={styles.input}
+                  name="city"
+                  placeholder="Mumbai"
+                  value={form.city}
+                  onChange={handleChange}
+                  autoComplete="off"
+                  required
+                />
+              </div>
+              <div className={styles.inputGroup}>
+                <label>State</label>
+                <input
+                  className={styles.input}
+                  name="state"
+                  placeholder="Maharashtra"
+                  value={form.state}
+                  onChange={handleChange}
+                  autoComplete="off"
+                  required
+                />
+              </div>
+              <div className={styles.inputGroup}>
+                <label>Pincode</label>
+                <input
+                  className={styles.input}
+                  name="pincode"
+                  placeholder="400001"
+                  value={form.pincode}
+                  onChange={handleChange}
+                  autoComplete="off"
+                  required
+                />
+              </div>
 
-          <div className={styles.inputGroup}>
-            <label>GST Number</label>
-            <input
-              className={styles.input}
-              name="gst_number"
-              placeholder="18AABCT1234H1Z0"
-              value={form.gst_number}
-              onChange={handleChange}
-              autoComplete="off"
-            />
-          </div>
-          {error && <p className={styles.error}>{error}</p>}
-          {success && <p className={styles.success}>{success}</p>}
-          <button className={styles.button} type="submit" disabled={loading}>
-            {loading ? "Registering..." : "Complete Registration"}
-          </button>
-        </form>
+              <div className={styles.inputGroup}>
+                <label>GST Number</label>
+                <input
+                  className={styles.input}
+                  name="gst_number"
+                  placeholder="18AABCT1234H1Z0"
+                  value={form.gst_number}
+                  onChange={handleChange}
+                  autoComplete="off"
+                />
+              </div>
+              {error && <p className={styles.error}>{error}</p>}
+              {success && <p className={styles.success}>{success}</p>}
+              <button
+                className={styles.button}
+                type="submit"
+                disabled={loading}
+              >
+                {loading ? "Registering..." : "Complete Registration"}
+              </button>
+            </form>
+          </>
+        )}
       </div>
     </div>
   );
