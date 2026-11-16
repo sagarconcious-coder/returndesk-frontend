@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import DashboardLayout from "../../../components/ui/DashboardLayout";
+import { useDialog } from "../../../components/ui/DialogProvider";
 import ADMIN_NAV, { ADMIN_PAGE_TITLES } from "../../../components/ui/adminNav";
 import {
   getAdminDashboardStats,
@@ -84,12 +85,14 @@ function statusClass(status) {
     "In Transit": styles.pickup,
     "Out for Delivery": styles.pickup,
     "In Aeidth": styles.pickup,
-    "Delivery Failed": styles.rejected,
+    "Failed Delivery": styles.rejected,
+    Cancelled: styles.rejected,
   };
   return map[status] || styles.pending;
 }
 
 export default function AdminDashboardPage() {
+  const { prompt } = useDialog();
   const [stats, setStats] = useState(null);
   const [recentRmas, setRecentRmas] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -130,7 +133,15 @@ export default function AdminDashboardPage() {
   };
 
   const handleReject = async (id) => {
-    const reason = window.prompt("Reason for rejection:");
+    const reason = await prompt({
+      title: "Reject RMA",
+      label: "Reason for rejection",
+      placeholder: "This is shown to the dealer",
+      required: true,
+      multiline: true,
+      confirmLabel: "Reject",
+      danger: true,
+    });
     if (reason === null) return;
     setActingId(id);
     try {

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import DashboardLayout from "../../../components/ui/DashboardLayout";
+import { useDialog } from "../../../components/ui/DialogProvider";
 import ADMIN_NAV, { ADMIN_PAGE_TITLES } from "../../../components/ui/adminNav";
 import {
   getAdminDealers,
@@ -28,6 +29,7 @@ function statusClass(status) {
 }
 
 export default function AdminDealersPage() {
+  const { prompt } = useDialog();
   const [activeTab, setActiveTab] = useState("");
   const [dealers, setDealers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -58,7 +60,15 @@ export default function AdminDealersPage() {
   };
 
   const handleReject = async (id) => {
-    const reason = window.prompt("Reason for rejection:");
+    const reason = await prompt({
+      title: "Reject dealer",
+      label: "Reason for rejection",
+      placeholder: "This is shown to the dealer",
+      required: true,
+      multiline: true,
+      confirmLabel: "Reject",
+      danger: true,
+    });
     if (reason === null) return;
     setActingId(id);
     try {

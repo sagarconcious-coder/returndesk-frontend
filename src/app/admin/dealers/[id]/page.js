@@ -25,7 +25,8 @@ function statusClass(status) {
     "In Transit": styles.pickup,
     "Out for Delivery": styles.pickup,
     "In Aeidth": styles.pickup,
-    "Delivery Failed": styles.rejected,
+    "Failed Delivery": styles.rejected,
+    Cancelled: styles.rejected,
   };
   return map[status] || "";
 }

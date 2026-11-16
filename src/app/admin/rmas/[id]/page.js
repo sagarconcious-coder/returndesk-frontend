@@ -3,9 +3,8 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import DashboardLayout from "../../../../components/ui/DashboardLayout";
-import ADMIN_NAV, {
-  ADMIN_PAGE_TITLES,
-} from "../../../../components/ui/adminNav";
+import { useDialog } from "../../../../components/ui/DialogProvider";
+import ADMIN_NAV, { ADMIN_PAGE_TITLES } from "../../../../components/ui/adminNav";
 import {
   getAdminRmaById,
   approveAdminRma,
@@ -13,6 +12,7 @@ import {
   requestPickupForRma,
   retryPickupForShipment,
   retryOutboundShipment,
+  cancelPickupForShipment,
   startAdminRepair,
   updateAdminRepair,
   completeAdminRepair,
@@ -40,7 +40,8 @@ function statusClass(status) {
     "Picked Up": styles.pickup,
     "Out for Delivery": styles.inTransit,
     "In Aeidth": styles.pickup,
-    "Delivery Failed": styles.rejected,
+    "Failed Delivery": styles.rejected,
+    Cancelled: styles.rejected,
   };
   return map[status] || "";
 }
@@ -48,6 +49,7 @@ function statusClass(status) {
 export default function AdminRmaDetailPage() {
   const { id } = useParams();
   const router = useRouter();
+  const { prompt, confirm } = useDialog();
   const [rma, setRma] = useState(null);
   const [tab, setTab] = useState("Details");
   const [loading, setLoading] = useState(true);
@@ -106,7 +108,15 @@ export default function AdminRmaDetailPage() {
   };
 
   const handleReject = async () => {
-    const reason = window.prompt("Reason for rejection:");
+    const reason = await prompt({
+      title: "Reject RMA",
+      label: "Reason for rejection",
+      placeholder: "e.g. Physical damage is not covered under warranty",
+      required: true,
+      multiline: true,
+      confirmLabel: "Reject",
+      danger: true,
+    });
     if (reason === null) return;
     setActing(true);
     setActionError("");
@@ -145,8 +155,14 @@ export default function AdminRmaDetailPage() {
   };
 
   const handleStartRepair = async () => {
-    const technician_name =
-      window.prompt("Technician name (optional):") || undefined;
+    const name = await prompt({
+      title: "Start repair",
+      label: "Technician name",
+      placeholder: "Who is working on this unit?",
+      confirmLabel: "Start Repair",
+    });
+    if (name === null) return;
+    const technician_name = name || undefined;
     setActing(true);
     setActionError("");
     setActionMessage("");
@@ -174,9 +190,7 @@ export default function AdminRmaDetailPage() {
         saved.parts_used === repairForm.parts_used &&
         saved.repair_notes === repairForm.repair_notes;
       if (!persisted) {
-        setActionError(
-          "Save did not persist — server returned different values than submitted.",
-        );
+        setActionError("Save did not persist — server returned different values than submitted.");
       } else {
         setRepairSaved(true);
         setTimeout(() => setRepairSaved(false), 3000);
@@ -194,10 +208,7 @@ export default function AdminRmaDetailPage() {
     setActionError("");
     setActionMessage("");
     try {
-      await completeAdminRepair(
-        rma.id || id,
-        repairForm.repair_notes || undefined,
-      );
+      await completeAdminRepair(rma.id || id, repairForm.repair_notes || undefined);
       setActionMessage("Repair marked completed.");
       load();
     } catch (err) {
@@ -208,18 +219,18 @@ export default function AdminRmaDetailPage() {
   };
 
   const handleMarkUnrepairable = async () => {
-    if (
-      !window.confirm("Mark this item as unrepairable? This cannot be undone.")
-    )
-      return;
+    const ok = await confirm({
+      title: "Mark as unrepairable?",
+      message: "This cannot be undone. The dealer will be notified.",
+      confirmLabel: "Mark Unrepairable",
+      danger: true,
+    });
+    if (!ok) return;
     setActing(true);
     setActionError("");
     setActionMessage("");
     try {
-      await markAdminRepairUnrepairable(
-        rma.id || id,
-        repairForm.repair_notes || undefined,
-      );
+      await markAdminRepairUnrepairable(rma.id || id, repairForm.repair_notes || undefined);
       setActionMessage("Repair marked unrepairable.");
       load();
     } catch (err) {
@@ -234,18 +245,9 @@ export default function AdminRmaDetailPage() {
     setActionError("");
     setActionMessage("");
     if (returnAddressMode === "manual") {
-      const {
-        return_address_line1,
-        return_address_city,
-        return_address_state,
-        return_address_pincode,
-      } = returnAddressForm;
-      if (
-        !return_address_line1 ||
-        !return_address_city ||
-        !return_address_state ||
-        !return_address_pincode
-      ) {
+      const { return_address_line1, return_address_city, return_address_state, return_address_pincode } =
+        returnAddressForm;
+      if (!return_address_line1 || !return_address_city || !return_address_state || !return_address_pincode) {
         setActionError("Please fill in all address fields.");
         return;
       }
@@ -258,20 +260,39 @@ export default function AdminRmaDetailPage() {
           : { return_address_same_as_pickup: false, ...returnAddressForm };
       const res = await createAdminShipment(rma.id || id, "OUTBOUND", payload);
       if (!res?.data?.id) {
-        setActionError(
-          "Shipment was not created — no shipment returned by server.",
-        );
+        setActionError("Shipment was not created — no shipment returned by server.");
       } else if (!res.data.awb_code) {
         setActionError(
           `Shipment record created, but courier assignment failed: ${res.data.pickup_error || "no AWB assigned"}. Use Retry Shipment in the Shipments tab.`,
         );
         setShowShipBack(false);
       } else {
-        setActionMessage(
-          "Shipment created and courier assigned — item is on its way back to the dealer.",
-        );
+        setActionMessage("Shipment created and courier assigned — item is on its way back to the dealer.");
         setShowShipBack(false);
       }
+      load();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleCancelPickup = async (shipmentId) => {
+    const ok = await confirm({
+      title: "Cancel pickup?",
+      message: "The courier order will be cancelled. You can request a new pickup for this RMA afterwards.",
+      confirmLabel: "Cancel Pickup",
+      cancelLabel: "Keep Pickup",
+      danger: true,
+    });
+    if (!ok) return;
+    setActing(true);
+    setActionError("");
+    setActionMessage("");
+    try {
+      await cancelPickupForShipment(shipmentId);
+      setActionMessage("Pickup cancelled.");
       load();
     } catch (err) {
       setActionError(err.message);
@@ -310,25 +331,16 @@ export default function AdminRmaDetailPage() {
       defaultName="Admin"
     >
       {loading ? (
-        <div style={{ padding: "2rem", color: "var(--text-muted)" }}>
-          Loading…
-        </div>
+        <div style={{ padding: "2rem", color: "var(--text-muted)" }}>Loading…</div>
       ) : error ? (
-        <div style={{ padding: "2rem", color: "var(--text-muted)" }}>
-          {error}
-        </div>
+        <div style={{ padding: "2rem", color: "var(--text-muted)" }}>{error}</div>
       ) : !rma ? null : (
         (() => {
-          const TABS = rma.repair
-            ? [BASE_TABS[0], "Repair", ...BASE_TABS.slice(1)]
-            : BASE_TABS;
+          const TABS = rma.repair ? [BASE_TABS[0], "Repair", ...BASE_TABS.slice(1)] : BASE_TABS;
           return (
             <div className={styles.page}>
               <div className={styles.topRow}>
-                <button
-                  className={styles.backBtn}
-                  onClick={() => router.back()}
-                >
+                <button className={styles.backBtn} onClick={() => router.back()}>
                   <svg
                     viewBox="0 0 24 24"
                     fill="none"
@@ -343,11 +355,7 @@ export default function AdminRmaDetailPage() {
                 </button>
                 <div className={styles.titleRow}>
                   <h2>{rma.rma_number}</h2>
-                  <span
-                    className={`${styles.badge} ${statusClass(rma.status)}`}
-                  >
-                    {rma.status}
-                  </span>
+                  <span className={`${styles.badge} ${statusClass(rma.status)}`}>{rma.status}</span>
                 </div>
                 {actionError && (
                   <div
@@ -494,13 +502,8 @@ export default function AdminRmaDetailPage() {
               </div>
 
               {rma.status === "In Progress" && showShipBack && (
-                <div
-                  className={styles.card}
-                  style={{ padding: "1.25rem", marginBottom: "1rem" }}
-                >
-                  <h4 style={{ marginBottom: "0.75rem" }}>
-                    Ship repaired item back to dealer
-                  </h4>
+                <div className={styles.card} style={{ padding: "1.25rem", marginBottom: "1rem" }}>
+                  <h4 style={{ marginBottom: "0.75rem" }}>Ship repaired item back to dealer</h4>
                   <div
                     style={{
                       display: "flex",
@@ -531,9 +534,7 @@ export default function AdminRmaDetailPage() {
                               marginTop: "0.2rem",
                             }}
                           >
-                            {rma.pickup_address.address_line1},{" "}
-                            {rma.pickup_address.city},{" "}
-                            {rma.pickup_address.state} -{" "}
+                            {rma.pickup_address.address_line1}, {rma.pickup_address.city}, {rma.pickup_address.state} -{" "}
                             {rma.pickup_address.pincode}
                           </div>
                         )}
@@ -680,7 +681,6 @@ export default function AdminRmaDetailPage() {
                         {[
                           ["Product", rma.product],
                           ["Serial Number", rma.serial_number],
-                          ["Purchase Date", rma.purchase_date],
                           ["Warranty Status", rma.warranty_status],
                         ].map(([label, value]) => (
                           <div key={label} className={styles.detailRow}>
@@ -770,15 +770,9 @@ export default function AdminRmaDetailPage() {
                                 {s.tracking}
                               </td>
                               <td>
-                                <span
-                                  className={`${styles.badge} ${statusClass(s.status)}`}
-                                >
-                                  {s.status}
-                                </span>
+                                <span className={`${styles.badge} ${statusClass(s.status)}`}>{s.status}</span>
                               </td>
-                              <td style={{ color: "var(--text-muted)" }}>
-                                {s.eta}
-                              </td>
+                              <td style={{ color: "var(--text-muted)" }}>{s.eta}</td>
                               <td>
                                 {s.needs_pickup_retry && (
                                   <>
@@ -789,13 +783,9 @@ export default function AdminRmaDetailPage() {
                                       }}
                                       disabled={acting}
                                       title={s.pickup_error || undefined}
-                                      onClick={() =>
-                                        handleRetryPickup(s.id, s.direction)
-                                      }
+                                      onClick={() => handleRetryPickup(s.id, s.direction)}
                                     >
-                                      {s.direction === "OUTBOUND"
-                                        ? "Retry Shipment"
-                                        : "Retry Pickup"}
+                                      {s.direction === "OUTBOUND" ? "Retry Shipment" : "Retry Pickup"}
                                     </button>
                                     {s.pickup_error && (
                                       <div
@@ -811,6 +801,20 @@ export default function AdminRmaDetailPage() {
                                     )}
                                   </>
                                 )}
+                                {s.can_cancel_pickup && (
+                                  <button
+                                    className={styles.linkBtn}
+                                    style={{
+                                      border: "1px solid var(--border)",
+                                      color: "var(--status-rejected-text)",
+                                      marginTop: s.needs_pickup_retry ? "0.35rem" : 0,
+                                    }}
+                                    disabled={acting}
+                                    onClick={() => handleCancelPickup(s.id)}
+                                  >
+                                    Cancel Pickup
+                                  </button>
+                                )}
                               </td>
                             </tr>
                           ))}
@@ -818,13 +822,8 @@ export default function AdminRmaDetailPage() {
                       </table>
                       <div className={styles.cardList}>
                         {rma.shipments.map((s) => (
-                          <div
-                            key={s.shipment_number}
-                            className={styles.recordCard}
-                          >
-                            <div className={styles.recordCardTitle}>
-                              {s.shipment_number}
-                            </div>
+                          <div key={s.shipment_number} className={styles.recordCard}>
+                            <div className={styles.recordCardTitle}>{s.shipment_number}</div>
                             <div className={styles.recordCardRow}>
                               <span className={styles.label}>Courier</span>
                               <span className={styles.value}>{s.courier}</span>
@@ -843,11 +842,7 @@ export default function AdminRmaDetailPage() {
                             </div>
                             <div className={styles.recordCardRow}>
                               <span className={styles.label}>Status</span>
-                              <span
-                                className={`${styles.badge} ${statusClass(s.status)}`}
-                              >
-                                {s.status}
-                              </span>
+                              <span className={`${styles.badge} ${statusClass(s.status)}`}>{s.status}</span>
                             </div>
                             <div className={styles.recordCardRow}>
                               <span className={styles.label}>ETA</span>
@@ -858,14 +853,10 @@ export default function AdminRmaDetailPage() {
                                 <button
                                   className={styles.viewBtn}
                                   disabled={acting}
-                                  onClick={() =>
-                                    handleRetryPickup(s.id, s.direction)
-                                  }
+                                  onClick={() => handleRetryPickup(s.id, s.direction)}
                                   style={{ marginTop: "0.5rem" }}
                                 >
-                                  {s.direction === "OUTBOUND"
-                                    ? "Retry Shipment"
-                                    : "Retry Pickup"}
+                                  {s.direction === "OUTBOUND" ? "Retry Shipment" : "Retry Pickup"}
                                 </button>
                                 {s.pickup_error && (
                                   <div
@@ -879,6 +870,16 @@ export default function AdminRmaDetailPage() {
                                   </div>
                                 )}
                               </>
+                            )}
+                            {s.can_cancel_pickup && (
+                              <button
+                                className={styles.viewBtn}
+                                disabled={acting}
+                                onClick={() => handleCancelPickup(s.id)}
+                                style={{ marginTop: "0.5rem", color: "var(--status-rejected-text)" }}
+                              >
+                                Cancel Pickup
+                              </button>
                             )}
                           </div>
                         ))}
@@ -898,18 +899,14 @@ export default function AdminRmaDetailPage() {
                   >
                     <div className={styles.metaRow}>
                       <span>
-                        Technician:{" "}
-                        <strong>{rma.repair.technician_name || "—"}</strong>
+                        Technician: <strong>{rma.repair.technician_name || "—"}</strong>
                       </span>
                       <span>
                         Started: <strong>{rma.repair.started_at || "—"}</strong>
                       </span>
                     </div>
                     <div>
-                      <label
-                        className={styles.label}
-                        style={{ display: "block", marginBottom: "0.35rem" }}
-                      >
+                      <label className={styles.label} style={{ display: "block", marginBottom: "0.35rem" }}>
                         Diagnosis
                       </label>
                       <textarea
@@ -933,10 +930,7 @@ export default function AdminRmaDetailPage() {
                       />
                     </div>
                     <div>
-                      <label
-                        className={styles.label}
-                        style={{ display: "block", marginBottom: "0.35rem" }}
-                      >
+                      <label className={styles.label} style={{ display: "block", marginBottom: "0.35rem" }}>
                         Parts Used
                       </label>
                       <textarea
@@ -960,10 +954,7 @@ export default function AdminRmaDetailPage() {
                       />
                     </div>
                     <div>
-                      <label
-                        className={styles.label}
-                        style={{ display: "block", marginBottom: "0.35rem" }}
-                      >
+                      <label className={styles.label} style={{ display: "block", marginBottom: "0.35rem" }}>
                         Repair Notes
                       </label>
                       <textarea
@@ -1054,26 +1045,13 @@ export default function AdminRmaDetailPage() {
                             />
                           )}
                           {att.type === "audio" && (
-                            <audio
-                              controls
-                              src={att.url}
-                              style={{ width: "100%", maxWidth: "400px" }}
-                            />
+                            <audio controls src={att.url} style={{ width: "100%", maxWidth: "400px" }} />
                           )}
                           {att.type === "video" && (
-                            <video
-                              controls
-                              src={att.url}
-                              style={{ maxWidth: "400px", borderRadius: "8px" }}
-                            />
+                            <video controls src={att.url} style={{ maxWidth: "400px", borderRadius: "8px" }} />
                           )}
                           {att.type === "pdf" && (
-                            <a
-                              href={att.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className={styles.linkBtn}
-                            >
+                            <a href={att.url} target="_blank" rel="noopener noreferrer" className={styles.linkBtn}>
                               Open PDF
                             </a>
                           )}

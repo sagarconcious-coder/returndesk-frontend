@@ -9,7 +9,9 @@ import {
   getAdminRmas,
   requestPickup,
   updateAdminShipment,
+  cancelPickupForShipment,
 } from "../../../components/lib/api";
+import { useDialog } from "../../../components/ui/DialogProvider";
 import styles from "../../rmas/page.module.scss";
 
 const TABS = [
@@ -21,6 +23,7 @@ const TABS = [
   { label: "Out for Delivery", value: "OUT_FOR_DELIVERY" },
   { label: "Delivered", value: "DELIVERED" },
   { label: "Failed Delivery", value: "FAILED_DELIVERY" },
+  { label: "Cancelled", value: "CANCELLED" },
 ];
 
 const STATUS_OPTIONS = TABS.filter((t) => t.value).map((t) => t.value);
@@ -147,7 +150,7 @@ const NEXT_STATUSES = {
 
 function EditShipmentRow({ shipment, onDone }) {
   const currentStatus =
-    STATUS_OPTIONS.find((s) => shipment.status === labelFor(s)) || "NOT_SHIPPED";
+    shipment.raw_status || STATUS_OPTIONS.find((s) => shipment.status === labelFor(s)) || "NOT_SHIPPED";
   const selectableStatuses = [
     currentStatus,
     ...(NEXT_STATUSES[currentStatus] || []).filter((s) => s !== "CANCELLED"),
@@ -214,6 +217,8 @@ export default function AdminShipmentsPage() {
   const [error, setError] = useState("");
   const [showPickupPanel, setShowPickupPanel] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [cancellingId, setCancellingId] = useState(null);
+  const { confirm } = useDialog();
 
   const load = () => {
     setLoading(true);
@@ -235,6 +240,41 @@ export default function AdminShipmentsPage() {
     setEditingId(null);
     load();
   };
+
+  // Cancelling goes through its own endpoint (not the status dropdown) so the
+  // Shiprocket courier order is cancelled too, not just our record.
+  const handleCancelPickup = async (shipmentId) => {
+    const ok = await confirm({
+      title: "Cancel pickup?",
+      message: "The courier order will be cancelled. You can request a new pickup for this RMA afterwards.",
+      confirmLabel: "Cancel Pickup",
+      cancelLabel: "Keep Pickup",
+      danger: true,
+    });
+    if (!ok) return;
+    setCancellingId(shipmentId);
+    setError("");
+    try {
+      await cancelPickupForShipment(shipmentId);
+      load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  const cancelButton = (s) =>
+    s.can_cancel_pickup && (
+      <button
+        className={styles.viewBtn}
+        style={{ color: "var(--status-rejected-text)", marginLeft: "0.4rem" }}
+        disabled={cancellingId === s.id}
+        onClick={() => handleCancelPickup(s.id)}
+      >
+        {cancellingId === s.id ? "Cancelling…" : "Cancel Pickup"}
+      </button>
+    );
 
   return (
     <DashboardLayout
@@ -314,9 +354,12 @@ export default function AdminShipmentsPage() {
                         {editingId === s.id ? (
                           <EditShipmentRow shipment={s} onDone={handleEditDone} />
                         ) : (
-                          <button className={styles.viewBtn} onClick={() => setEditingId(s.id)}>
-                            Edit
-                          </button>
+                          <>
+                            <button className={styles.viewBtn} onClick={() => setEditingId(s.id)}>
+                              Edit
+                            </button>
+                            {cancelButton(s)}
+                          </>
                         )}
                       </td>
                     </tr>
@@ -347,9 +390,12 @@ export default function AdminShipmentsPage() {
                       {editingId === s.id ? (
                         <EditShipmentRow shipment={s} onDone={handleEditDone} />
                       ) : (
-                        <button className={styles.viewBtn} onClick={() => setEditingId(s.id)}>
-                          Edit
-                        </button>
+                        <>
+                          <button className={styles.viewBtn} onClick={() => setEditingId(s.id)}>
+                            Edit
+                          </button>
+                          {cancelButton(s)}
+                        </>
                       )}
                     </div>
                   </div>

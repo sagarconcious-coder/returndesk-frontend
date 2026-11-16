@@ -20,7 +20,8 @@ function statusClass(status) {
     "In Transit": styles.pickup,
     "Out for Delivery": styles.pickup,
     "In Aeidth": styles.pickup,
-    "Delivery Failed": styles.rejected,
+    "Failed Delivery": styles.rejected,
+    Cancelled: styles.rejected,
   };
   return map[status] || styles.pending;
 }
@@ -116,7 +117,7 @@ export default function DashboardPage() {
   const [recentRmas, setRecentRmas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [dealerName, setDealerName] = useState("Tech Solutions");
+  const [dealerName, setDealerName] = useState("Dealer");
 
   useEffect(() => {
     const name = localStorage.getItem("dealerName");

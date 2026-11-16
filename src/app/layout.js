@@ -2,6 +2,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.scss";
 import ThemeProvider from "../components/ui/ThemeProvider";
 import SnackbarProvider from "../components/ui/SnackbarProvider";
+import DialogProvider from "../components/ui/DialogProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -27,7 +28,9 @@ export default function RootLayout({ children }) {
     >
       <body>
         <ThemeProvider>
-          <SnackbarProvider>{children}</SnackbarProvider>
+          <SnackbarProvider>
+            <DialogProvider>{children}</DialogProvider>
+          </SnackbarProvider>
         </ThemeProvider>
       </body>
     </html>

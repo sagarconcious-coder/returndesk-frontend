@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import DashboardLayout from "../../../components/ui/DashboardLayout";
 import ADMIN_NAV, { ADMIN_PAGE_TITLES } from "../../../components/ui/adminNav";
 import {
@@ -8,6 +8,7 @@ import {
   markAdminNotificationsRead,
   markAdminNotificationRead,
 } from "../../../components/lib/api";
+import { getSocket } from "../../../components/lib/socket";
 import { broadcastNotificationsChanged } from "../../../components/hooks/useNotifications";
 import styles from "../../notifications/page.module.scss";
 
@@ -40,16 +41,37 @@ export default function AdminNotificationsPage() {
   const [notifs, setNotifs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+
+  const load = useCallback(
+    () =>
+      getAdminNotifications()
+        .then((r) => {
+          setNotifs(r.data || []);
+          setError("");
+        })
+        .catch((err) => setError(err.message))
+        .finally(() => setLoading(false)),
+    [],
+  );
 
   useEffect(() => {
-    getAdminNotifications()
-      .then((r) => setNotifs(r.data || []))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []);
+    load();
+    // Live updates: refetch when the server pushes a new notification
+    // (the pushed payload is the raw DB row, not the list's display shape).
+    const socket = getSocket();
+    socket?.on("notification:new", load);
+    return () => socket?.off("notification:new", load);
+  }, [load]);
 
   const handleMarkAll = async () => {
-    try { await markAdminNotificationsRead(); } catch {}
+    setActionError("");
+    try {
+      await markAdminNotificationsRead();
+    } catch (err) {
+      setActionError(err.message || "Couldn't mark notifications as read");
+      return;
+    }
     setNotifs((n) => n.map((x) => ({ ...x, read: true })));
     broadcastNotificationsChanged();
   };
@@ -57,7 +79,14 @@ export default function AdminNotificationsPage() {
   const unread = notifs.filter((n) => !n.read).length;
 
   return (
-    <DashboardLayout nav={ADMIN_NAV} pageTitles={ADMIN_PAGE_TITLES} logoutPath="/admin/login">
+    <DashboardLayout
+      nav={ADMIN_NAV}
+      pageTitles={ADMIN_PAGE_TITLES}
+      fallbackTitle="Admin"
+      logoutPath="/admin/login"
+      nameStorageKey="adminName"
+      defaultName="Admin"
+    >
       <div className={styles.page}>
         <div className={styles.header}>
           <h2>Notifications {unread > 0 && `(${unread} unread)`}</h2>
@@ -65,6 +94,12 @@ export default function AdminNotificationsPage() {
             <button className={styles.markAllBtn} onClick={handleMarkAll}>Mark all as read</button>
           )}
         </div>
+
+        {actionError && (
+          <p role="alert" style={{ color: "var(--status-rejected-text)", fontSize: "0.85rem" }}>
+            {actionError}
+          </p>
+        )}
 
         <div className={styles.card}>
           {loading ? (
@@ -83,7 +118,12 @@ export default function AdminNotificationsPage() {
                     if (n.read) return;
                     setNotifs((prev) => prev.map((x) => x.id === n.id ? { ...x, read: true } : x));
                     broadcastNotificationsChanged(-1);
-                    markAdminNotificationRead(n.id).catch(() => {});
+                    markAdminNotificationRead(n.id).catch((err) => {
+                      // roll back the optimistic update so the item doesn't look read when it isn't
+                      setNotifs((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: false } : x)));
+                      broadcastNotificationsChanged(1);
+                      setActionError(err.message || "Couldn't mark notification as read");
+                    });
                   }}
                 >
                   <div className={`${styles.notifDot} ${typeStyle(n.type)}`}>
