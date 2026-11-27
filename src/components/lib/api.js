@@ -1,4 +1,4 @@
-import { removeToken } from "../hooks/useAuth";
+import { removeToken, getToken } from "../hooks/useAuth";
 import { disconnectSocket } from "./socket";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
@@ -6,11 +6,27 @@ const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 ///////////////// Common request method
 const request = async (endpoint, options = {}) => {
   const { headers, redirectOn401 = true, ...rest } = options;
-  const res = await fetch(`${BASE_URL}${endpoint}`, {
-    headers: { "Content-Type": "application/json", ...headers },
-    ...rest,
-  });
-  const data = await res.json();
+  let res;
+  try {
+    res = await fetch(`${BASE_URL}${endpoint}`, {
+      headers: { "Content-Type": "application/json", ...headers },
+      ...rest,
+    });
+  } catch {
+    throw new Error("Can't reach the server — check your connection and try again.");
+  }
+  // A proxy error page (502/504) or other non-JSON body must not surface as "Unexpected token <"
+  let data;
+  try {
+    data = await res.json();
+  } catch {
+    data = {
+      message: res.ok
+        ? "The server sent an unexpected response."
+        : `The server is having trouble (error ${res.status}). Please try again shortly.`,
+    };
+    if (res.ok) throw new Error(data.message);
+  }
   if (!res.ok) {
     if (redirectOn401 && res.status === 401 && typeof window !== "undefined") {
       const onAdminSide = window.location.pathname.startsWith("/admin");
@@ -44,6 +60,9 @@ export const registerDealer = (token, data) =>
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
     body: JSON.stringify(data),
+    // A 401 here means the registration session expired — show that message on the
+    // form instead of treating it as a logged-in session and bouncing to /login.
+    redirectOn401: false,
   });
 
 export const loginDealer = (email, password) =>
@@ -85,14 +104,8 @@ export const resetAdminPassword = (email, otp, new_password) =>
   });
 
 // ── Helpers ─────────────────────────────────────────────────────
-const getTokenFromCookie = () => {
-  if (typeof window === "undefined") return null;
-  const match = document.cookie.match(/(?:^|; )rd_auth_token=([^;]*)/);
-  return match ? decodeURIComponent(match[1]) : null;
-};
-
 const authRequest = (endpoint, options = {}) => {
-  const token = getTokenFromCookie();
+  const token = getToken(); // dealer or admin token, depending on the current page
   return request(endpoint, {
     ...options,
     headers: { Authorization: `Bearer ${token}`, ...options.headers },
@@ -107,6 +120,12 @@ export const getRecentRmas = () => authRequest("/dealers/dashboard/recent-rmas")
 export const getMyRmas = (params = "") => authRequest(`/rmas/my-rmas${params}`);
 export const getRmaById = (id) => authRequest(`/rmas/${id}`);
 export const createRma = (data) => authRequest("/rmas/create", { method: "POST", body: JSON.stringify(data) });
+// Add more files to an existing RMA — attachments: [{ file_name, key, kind }] (keys from presignUpload)
+export const addRmaAttachments = (id, attachments) =>
+  authRequest(`/rmas/${encodeURIComponent(id)}/attachments`, {
+    method: "POST",
+    body: JSON.stringify({ attachments }),
+  });
 ///////////////////// Frontend req to backend for presigned url to upload file
 export const presignUpload = (file_name, content_type, file_size) =>
   authRequest("/uploads/presign", {
@@ -157,7 +176,21 @@ export const changePassword = (data) =>
     body: JSON.stringify(data),
   });
 
+// Dealer withdraws their own RMA (pending, or approved before a pickup is arranged)
+export const cancelRma = (id, reason) =>
+  authRequest(`/rmas/${encodeURIComponent(id)}/cancel`, {
+    method: "POST",
+    body: JSON.stringify({ reason: reason || undefined }),
+  });
+
 // ── Admin: Account ────────────────────────────────────────────────
+export const getAdminProfile = () => authRequest("/admin/profile");
+export const updateAdminProfile = (data) =>
+  authRequest("/admin/profile", {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+
 export const changeAdminPassword = (data) =>
   authRequest("/admin/profile/change-password", {
     method: "POST",
@@ -192,10 +225,11 @@ export const rejectAdminDealer = (id, reason) =>
   });
 
 // ── Admin: RMAs ──────────────────────────────────────────────────
-export const getAdminRmas = (status = "", dealer_id) => {
+export const getAdminRmas = (status = "", dealer_id, { limit } = {}) => {
   const params = new URLSearchParams();
   if (status) params.set("status", status);
   if (dealer_id) params.set("dealer_id", dealer_id);
+  if (limit) params.set("limit", String(limit));
   const query = params.toString();
   return authRequest(`/admin/rmas${query ? `?${query}` : ""}`);
 };
@@ -207,6 +241,9 @@ export const rejectAdminRma = (id, reason) =>
     method: "PUT",
     body: JSON.stringify({ reason }),
   });
+
+// Approved RMAs with no active pickup, grouped by dealer: [{ dealer, rmas: [...] }]
+export const getPickupQueue = () => authRequest("/admin/shipments/awaiting-pickup");
 
 export const requestPickup = (rma_ids) =>
   authRequest("/admin/shipments/pickup-request", {

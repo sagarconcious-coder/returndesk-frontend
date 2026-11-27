@@ -9,7 +9,6 @@ import {
   getAdminRmas,
   approveAdminRma,
   rejectAdminRma,
-  requestPickupForRma,
   retryPickupForShipment,
 } from "../../../components/lib/api";
 import styles from "../../rmas/page.module.scss";
@@ -19,6 +18,7 @@ const TABS = [
   { label: "Pending", value: "PENDING" },
   { label: "Approved", value: "APPROVED" },
   { label: "Rejected", value: "REJECTED" },
+  { label: "Cancelled", value: "CANCELLED" },
 ];
 
 function statusClass(status) {
@@ -35,6 +35,7 @@ function statusClass(status) {
     "In Transit": styles.pickup,
     "Out for Delivery": styles.pickup,
     "In Aeidth": styles.pickup,
+    "In Aeidth, Repair Pending": styles.pickup,
     "Failed Delivery": styles.rejected,
     Cancelled: styles.rejected,
   };
@@ -47,6 +48,8 @@ export default function AdminRmasPage() {
   const [rmas, setRmas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // Errors from actions (approve, reject, cancel…) — shown as a banner so the list stays visible
+  const [actionError, setActionError] = useState("");
   const [actingId, setActingId] = useState(null);
 
   const load = () => {
@@ -66,7 +69,7 @@ export default function AdminRmasPage() {
       await approveAdminRma(id);
       load();
     } catch (err) {
-      setError(err.message);
+      setActionError(err.message);
     } finally {
       setActingId(null);
     }
@@ -88,19 +91,7 @@ export default function AdminRmasPage() {
       await rejectAdminRma(id, reason);
       load();
     } catch (err) {
-      setError(err.message);
-    } finally {
-      setActingId(null);
-    }
-  };
-
-  const handleRequestPickup = async (id) => {
-    setActingId(id);
-    try {
-      await requestPickupForRma(id);
-      load();
-    } catch (err) {
-      setError(err.message);
+      setActionError(err.message);
     } finally {
       setActingId(null);
     }
@@ -112,7 +103,7 @@ export default function AdminRmasPage() {
       await retryPickupForShipment(shipmentId);
       load();
     } catch (err) {
-      setError(err.message);
+      setActionError(err.message);
     } finally {
       setActingId(null);
     }
@@ -146,6 +137,17 @@ export default function AdminRmasPage() {
           </div>
         </div>
 
+        {actionError && (
+          <div
+            role="alert"
+            style={{ color: "var(--status-rejected-text)", margin: "0 0 0.75rem", display: "flex", gap: "0.75rem" }}
+          >
+            <span>{actionError}</span>
+            <button type="button" className={styles.linkBtn} onClick={() => setActionError("")}>
+              Dismiss
+            </button>
+          </div>
+        )}
         <div className={styles.card}>
           {loading ? (
             <div className={styles.empty}>Loading…</div>
@@ -206,13 +208,13 @@ export default function AdminRmasPage() {
                             </>
                           )}
                           {r.status === "Approved" && (
-                            <button
+                            <Link
+                              href="/admin/pickups"
                               className={styles.viewBtn}
-                              disabled={actingId === r.id}
-                              onClick={() => handleRequestPickup(r.id)}
+                              title="Select this dealer's approved RMAs and request one pickup"
                             >
                               Request Pickup
-                            </button>
+                            </Link>
                           )}
                           {r.needs_pickup_retry && (
                             <button
@@ -291,13 +293,13 @@ export default function AdminRmasPage() {
                         </>
                       )}
                       {r.status === "Approved" && (
-                        <button
+                        <Link
+                          href="/admin/pickups"
                           className={styles.viewBtn}
-                          disabled={actingId === r.id}
-                          onClick={() => handleRequestPickup(r.id)}
+                          title="Select this dealer's approved RMAs and request one pickup"
                         >
                           Request Pickup
-                        </button>
+                        </Link>
                       )}
                       {r.needs_pickup_retry && (
                         <button

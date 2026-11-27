@@ -100,6 +100,24 @@ const ADMIN_NAV = [
         ),
       },
       {
+        label: "Awaiting Pickup",
+        href: "/admin/pickups",
+        icon: (
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+            <polyline points="12 22 12 12" />
+            <path d="M8 14l4-4 4 4" />
+          </svg>
+        ),
+      },
+      {
         label: "Shipments",
         href: "/admin/shipments",
         icon: (
@@ -186,6 +204,7 @@ export const ADMIN_PAGE_TITLES = {
   "/admin/rmas": "RMAs",
   "/admin/products": "Products",
   "/admin/repairs": "Repairs",
+  "/admin/pickups": "Awaiting Pickup",
   "/admin/shipments": "Shipments",
   "/admin/notifications": "Notifications",
   "/admin/admins": "Admins",

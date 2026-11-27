@@ -6,13 +6,12 @@ import DashboardLayout from "../../../components/ui/DashboardLayout";
 import ADMIN_NAV, { ADMIN_PAGE_TITLES } from "../../../components/ui/adminNav";
 import {
   getAdminShipments,
-  getAdminRmas,
-  requestPickup,
   updateAdminShipment,
   cancelPickupForShipment,
 } from "../../../components/lib/api";
 import { useDialog } from "../../../components/ui/DialogProvider";
 import styles from "../../rmas/page.module.scss";
+import PickupRequestPanel from "../../../components/admin/PickupQueue";
 
 const TABS = [
   { label: "All", value: "" },
@@ -40,86 +39,6 @@ function statusClass(status) {
     Cancelled: styles.rejected,
   };
   return map[status] || "";
-}
-
-function PickupRequestPanel({ onClose, onDone }) {
-  const [rmas, setRmas] = useState([]);
-  const [selected, setSelected] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    getAdminRmas("APPROVED")
-      .then((res) => setRmas(res.data || []))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []);
-
-  const toggle = (id) => {
-    setSelected((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
-  };
-
-  const handleSubmit = async () => {
-    if (selected.length === 0) return;
-    setSubmitting(true);
-    setError("");
-    try {
-      await requestPickup(selected);
-      onDone();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <div className={styles.card} style={{ marginBottom: "1rem" }}>
-      <div style={{ padding: "1rem", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h3 style={{ fontSize: "0.95rem" }}>Request Pickup — Select Approved RMAs</h3>
-        <button className={styles.viewBtn} onClick={onClose}>Close</button>
-      </div>
-
-      {loading ? (
-        <div className={styles.empty}>Loading…</div>
-      ) : error ? (
-        <div className={styles.empty}>{error}</div>
-      ) : rmas.length === 0 ? (
-        <div className={styles.empty}>No approved RMAs awaiting pickup.</div>
-      ) : (
-        <>
-          <div style={{ padding: "0 1rem 1rem", display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-            {rmas.map((r) => (
-              <label
-                key={r.id}
-                style={{ display: "flex", alignItems: "center", gap: "0.6rem", fontSize: "0.85rem" }}
-              >
-                <input
-                  type="checkbox"
-                  checked={selected.includes(r.id)}
-                  onChange={() => toggle(r.id)}
-                />
-                <span style={{ fontWeight: 600 }}>{r.rma_number}</span>
-                <span style={{ color: "var(--text-muted)" }}>{r.product}</span>
-              </label>
-            ))}
-          </div>
-          <div style={{ padding: "0 1rem 1rem" }}>
-            <button
-              className={styles.btnPrimary}
-              disabled={selected.length === 0 || submitting}
-              onClick={handleSubmit}
-            >
-              {submitting ? "Requesting…" : `Request Pickup (${selected.length})`}
-            </button>
-          </div>
-        </>
-      )}
-    </div>
-  );
 }
 
 function labelFor(value) {
@@ -215,6 +134,8 @@ export default function AdminShipmentsPage() {
   const [shipments, setShipments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // Errors from actions (cancel…) — shown as a banner so the list stays visible
+  const [actionError, setActionError] = useState("");
   const [showPickupPanel, setShowPickupPanel] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [cancellingId, setCancellingId] = useState(null);
@@ -231,8 +152,8 @@ export default function AdminShipmentsPage() {
 
   useEffect(load, [activeTab]);
 
+  // Keep the panel open so the admin can go on to the next dealer; just refresh the list below.
   const handlePickupDone = () => {
-    setShowPickupPanel(false);
     load();
   };
 
@@ -253,12 +174,12 @@ export default function AdminShipmentsPage() {
     });
     if (!ok) return;
     setCancellingId(shipmentId);
-    setError("");
+    setActionError("");
     try {
       await cancelPickupForShipment(shipmentId);
       load();
     } catch (err) {
-      setError(err.message);
+      setActionError(err.message);
     } finally {
       setCancellingId(null);
     }
@@ -314,6 +235,17 @@ export default function AdminShipmentsPage() {
           </div>
         </div>
 
+        {actionError && (
+          <div
+            role="alert"
+            style={{ color: "var(--status-rejected-text)", margin: "0 0 0.75rem", display: "flex", gap: "0.75rem" }}
+          >
+            <span>{actionError}</span>
+            <button type="button" className={styles.linkBtn} onClick={() => setActionError("")}>
+              Dismiss
+            </button>
+          </div>
+        )}
         <div className={styles.card}>
           {loading ? (
             <div className={styles.empty}>Loading…</div>

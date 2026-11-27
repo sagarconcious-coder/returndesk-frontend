@@ -20,6 +20,7 @@ function statusClass(status) {
     "In Transit": styles.pickup,
     "Out for Delivery": styles.pickup,
     "In Aeidth": styles.pickup,
+    "In Aeidth, Repair Pending": styles.pickup,
     "Failed Delivery": styles.rejected,
     Cancelled: styles.rejected,
   };

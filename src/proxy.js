@@ -24,9 +24,12 @@ function getRole(token) {
   }
 }
 
-export function middleware(request) {
+// Next 16 renamed "middleware" to "proxy" (middleware.js still works but is deprecated)
+export function proxy(request) {
   const { pathname } = request.nextUrl;
-  const token = request.cookies.get("rd_auth_token")?.value;
+  // Dealer and admin sessions live in separate cookies so both can be signed in at once
+  const isAdminArea = pathname.startsWith("/admin");
+  const token = request.cookies.get(isAdminArea ? "rd_admin_token" : "rd_dealer_token")?.value;
   const role = token ? getRole(token) : null;
 
   const isAdminPublic = ADMIN_PUBLIC_PATHS.includes(pathname);
@@ -65,5 +68,6 @@ export function middleware(request) {
 }
 
 export const config = {
-  matcher: ["/((?!_next|favicon.ico|logo.png|api).*)"],
+  // Skip Next internals, the API and any static file (anything with an extension, e.g. /logo.png)
+  matcher: ["/((?!_next|api|.*\\..*).*)"],
 };

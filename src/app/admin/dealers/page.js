@@ -34,6 +34,8 @@ export default function AdminDealersPage() {
   const [dealers, setDealers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // Errors from actions (approve, reject, cancel…) — shown as a banner so the list stays visible
+  const [actionError, setActionError] = useState("");
   const [actingId, setActingId] = useState(null);
 
   const load = () => {
@@ -53,7 +55,7 @@ export default function AdminDealersPage() {
       await approveAdminDealer(id);
       load();
     } catch (err) {
-      setError(err.message);
+      setActionError(err.message);
     } finally {
       setActingId(null);
     }
@@ -75,7 +77,7 @@ export default function AdminDealersPage() {
       await rejectAdminDealer(id, reason);
       load();
     } catch (err) {
-      setError(err.message);
+      setActionError(err.message);
     } finally {
       setActingId(null);
     }
@@ -109,6 +111,17 @@ export default function AdminDealersPage() {
           </div>
         </div>
 
+        {actionError && (
+          <div
+            role="alert"
+            style={{ color: "var(--status-rejected-text)", margin: "0 0 0.75rem", display: "flex", gap: "0.75rem" }}
+          >
+            <span>{actionError}</span>
+            <button type="button" className={styles.linkBtn} onClick={() => setActionError("")}>
+              Dismiss
+            </button>
+          </div>
+        )}
         <div className={styles.card}>
           {loading ? (
             <div className={styles.empty}>Loading…</div>

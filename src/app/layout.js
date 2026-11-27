@@ -15,8 +15,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
-  title: "AEIDTH – RMA & Repair Management",
-  description: "Dealer portal for RMA and repair management",
+  // Each section's layout.js sets its own title, e.g. "My RMAs · AEIDTH RMA"
+  title: {
+    default: "AEIDTH – RMA & Repair Management",
+    template: "%s · AEIDTH RMA",
+  },
+  description: "AEIDTH RMA & repair management for dealers and the AEIDTH service team",
 };
 
 export default function RootLayout({ children }) {

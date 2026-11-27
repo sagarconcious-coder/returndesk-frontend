@@ -17,8 +17,16 @@ export const getSocket = () => {
       auth: { token },
       autoConnect: false,
     });
-  } else {
+    // The server refuses the handshake for an expired token or a deactivated / rejected
+    // account — retrying can't fix that, so stop instead of reconnecting forever.
+    socket.on("connect_error", (err) => {
+      if (/token|no longer active|authentication/i.test(err?.message || "")) socket?.disconnect();
+    });
+  } else if (socket.auth?.token !== token) {
+    // Logged in again (new token) while the old connection was open: reconnect with it,
+    // so the server puts this socket in the right dealer/admin room.
     socket.auth = { token };
+    if (socket.connected) socket.disconnect();
   }
 
   if (!socket.connected) socket.connect();

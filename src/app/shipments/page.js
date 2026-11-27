@@ -19,15 +19,6 @@ function ShipmentsContent() {
   const [trackError, setTrackError] = useState("");
   const [tracking, setTracking] = useState(false);
 
-  useEffect(() => {
-    getMyShipments()
-      .then((r) => setShipments(r.data || []))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-
-    if (initTracking) doTrack(initTracking);
-  }, []);
-
   const doTrack = async (num) => {
     setTracking(true);
     setTrackError("");
@@ -41,6 +32,16 @@ function ShipmentsContent() {
       setTracking(false);
     }
   };
+
+  useEffect(() => {
+    getMyShipments()
+      .then((r) => setShipments(r.data || []))
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
+
+    if (initTracking) doTrack(initTracking);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount (initial ?track= value)
+  }, []);
 
   const handleTrack = (e) => {
     e.preventDefault();
@@ -92,7 +93,7 @@ function ShipmentsContent() {
                   ["From", trackResult.from],
                   ["To", trackResult.to],
                   ["Status", trackResult.status],
-                  ["ETA", trackResult.eta],
+                  ["Delivered On", trackResult.eta || "—"],
                 ].map(([label, value]) => (
                   <div key={label} className={styles.metaItem}>
                     <div className={styles.metaLabel}>{label}</div>
@@ -133,6 +134,7 @@ function ShipmentsContent() {
           ) : shipments.length === 0 ? (
             <div className={styles.empty}>No shipments found.</div>
           ) : (
+            <div style={{ overflowX: "auto" }}>
             <table className={styles.table}>
               <thead>
                 <tr>
@@ -141,7 +143,7 @@ function ShipmentsContent() {
                   <th>Courier</th>
                   <th>Tracking</th>
                   <th>Status</th>
-                  <th>ETA</th>
+                  <th>Delivered On</th>
                   <th>Action</th>
                 </tr>
               </thead>
@@ -150,19 +152,25 @@ function ShipmentsContent() {
                   <tr key={s.shipment_number}>
                     <td>{s.shipment_number}</td>
                     <td style={{ color: "var(--primary)", fontWeight: 500 }}>{s.rma_number}</td>
-                    <td>{s.courier}</td>
-                    <td className={styles.mono}>{s.tracking}</td>
+                    <td>{s.courier || "—"}</td>
+                    <td className={styles.mono}>{s.tracking || "—"}</td>
                     <td><span className={`${styles.badge} ${statusClass(s.status)}`}>{s.status}</span></td>
-                    <td style={{ color: "var(--text-muted)" }}>{s.eta}</td>
+                    <td style={{ color: "var(--text-muted)" }}>{s.eta || "—"}</td>
                     <td>
-                      <button className={styles.linkBtn} onClick={() => { setTrackNum(s.tracking); doTrack(s.tracking); }}>
-                        Track
-                      </button>
+                      {/* No tracking number until the courier is booked */}
+                      {s.tracking ? (
+                        <button className={styles.linkBtn} onClick={() => { setTrackNum(s.tracking); doTrack(s.tracking); }}>
+                          Track
+                        </button>
+                      ) : (
+                        <span style={{ color: "var(--text-muted)" }}>—</span>
+                      )}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       </div>

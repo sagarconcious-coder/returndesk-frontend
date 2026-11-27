@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { loginDealer } from "../../../components/lib/api";
@@ -9,8 +9,19 @@ import { saveToken } from "../../../components/hooks/useAuth";
 import { disconnectSocket } from "../../../components/lib/socket";
 import styles from "../../../styles/auth.module.scss";
 
+// useSearchParams needs a Suspense boundary in the App Router
 export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
   const router = useRouter();
+  // Set by the registration page after a successful sign-up
+  const justRegistered = useSearchParams().get("registered") === "true";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
@@ -87,6 +98,11 @@ export default function LoginPage() {
             Remember me
           </label>
 
+          {justRegistered && !error && (
+            <p className={styles.success}>
+              Registration submitted. You&apos;ll be able to sign in once an admin approves your account — we&apos;ll email you.
+            </p>
+          )}
           {error && <p className={styles.error}>{error}</p>}
 
           <button

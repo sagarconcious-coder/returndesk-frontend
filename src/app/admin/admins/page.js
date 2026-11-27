@@ -213,6 +213,7 @@ export default function AdminAdminsPage() {
           ) : admins.length === 0 ? (
             <div className={styles.empty}>No admins found.</div>
           ) : (
+            <>
             <table className={styles.table}>
               <thead>
                 <tr>
@@ -270,6 +271,45 @@ export default function AdminAdminsPage() {
                 ))}
               </tbody>
             </table>
+
+            {/* Phones: the table is hidden below 720px, so show the same data as cards */}
+            <div className={styles.cardList}>
+              {admins.map((a) => (
+                <div key={a.id} className={styles.rmaCard}>
+                  <div className={styles.rmaCardTop}>
+                    <strong>{a.name}</strong>
+                    <span className={`${styles.badge} ${statusClass(a.status)}`}>{a.status}</span>
+                  </div>
+                  <div className={styles.rmaCardRow}>
+                    <span className={styles.rmaCardLabel}>Email</span>
+                    <span style={{ wordBreak: "break-all" }}>{a.email}</span>
+                  </div>
+                  <div className={styles.rmaCardRow}>
+                    <span className={styles.rmaCardLabel}>Role</span>
+                    <select
+                      className={styles.formInput}
+                      style={{ width: "auto" }}
+                      value={a.role}
+                      disabled={actingId === a.id}
+                      onChange={(e) => handleRoleChange(a.id, e.target.value)}
+                    >
+                      <option value="ADMIN">Admin</option>
+                      <option value="SUPER_ADMIN">Super Admin</option>
+                    </select>
+                  </div>
+                  <div style={{ marginTop: "0.5rem" }}>
+                    <button
+                      className={styles.viewBtn}
+                      disabled={actingId === a.id}
+                      onClick={() => (a.status === "ACTIVE" ? handleDeactivate(a.id) : handleReactivate(a.id))}
+                    >
+                      {a.status === "ACTIVE" ? "Deactivate" : "Reactivate"}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            </>
           )}
         </div>
       </div>

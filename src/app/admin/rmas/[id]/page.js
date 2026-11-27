@@ -140,12 +140,13 @@ export default function AdminRmaDetailPage() {
     try {
       const res = await requestPickupForRma(rma.id || id);
       const shipment = res?.data?.shipments?.[0];
-      if (shipment && !shipment.awb_code) {
+      // NOT_SHIPPED = the courier booking (order → AWB → pickup) didn't complete
+      if (shipment && shipment.status === "NOT_SHIPPED") {
         setActionError(
-          `Pickup request created, but courier assignment failed: ${shipment.pickup_error || "no AWB assigned"}. Use Retry Pickup in the Shipments tab.`,
+          `Pickup request created, but courier booking failed: ${shipment.pickup_error || "pickup not scheduled"}. Use Retry Pickup in the Shipments tab.`,
         );
       } else {
-        setActionMessage("Pickup requested and courier assigned.");
+        setActionMessage("Pickup requested and scheduled with the courier.");
       }
       load();
     } catch (err) {
@@ -268,13 +269,13 @@ export default function AdminRmaDetailPage() {
       const res = await createAdminShipment(rma.id || id, "OUTBOUND", payload);
       if (!res?.data?.id) {
         setActionError("Shipment was not created — no shipment returned by server.");
-      } else if (!res.data.awb_code) {
+      } else if (res.data.status === "NOT_SHIPPED") {
         setActionError(
-          `Shipment record created, but courier assignment failed: ${res.data.pickup_error || "no AWB assigned"}. Use Retry Shipment in the Shipments tab.`,
+          `Shipment record created, but courier booking failed: ${res.data.pickup_error || "pickup not scheduled"}. Use Retry Shipment in the Shipments tab.`,
         );
         setShowShipBack(false);
       } else {
-        setActionMessage("Shipment created and courier assigned — item is on its way back to the dealer.");
+        setActionMessage("Shipment created and pickup scheduled — the courier will collect it from the warehouse.");
         setShowShipBack(false);
       }
       load();
@@ -494,7 +495,10 @@ export default function AdminRmaDetailPage() {
                     </button>
                   </div>
                 )}
-                {rma.status === "In Progress" && !showShipBack && (
+                {rma.status === "In Progress" &&
+                  !showShipBack &&
+                  // hide once a (non-cancelled) return shipment exists — a second one would be refused
+                  !(rma.shipments || []).some((s) => s.direction === "OUTBOUND" && s.raw_status !== "CANCELLED") && (
                   <div style={{ display: "flex", gap: "0.5rem" }}>
                     <button
                       className={styles.linkBtn}
@@ -761,7 +765,7 @@ export default function AdminRmaDetailPage() {
                             <th>Courier</th>
                             <th>Tracking</th>
                             <th>Status</th>
-                            <th>ETA</th>
+                            <th>Delivered On</th>
                             <th>Action</th>
                           </tr>
                         </thead>
@@ -854,7 +858,7 @@ export default function AdminRmaDetailPage() {
                               <span className={`${styles.badge} ${statusClass(s.status)}`}>{s.status}</span>
                             </div>
                             <div className={styles.recordCardRow}>
-                              <span className={styles.label}>ETA</span>
+                              <span className={styles.label}>Delivered On</span>
                               <span className={styles.value}>{s.eta}</span>
                             </div>
                             {s.needs_pickup_retry && (

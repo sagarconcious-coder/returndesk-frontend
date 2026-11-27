@@ -10,7 +10,6 @@ import {
   getAdminRmas,
   approveAdminRma,
   rejectAdminRma,
-  requestPickupForRma,
   retryPickupForShipment,
 } from "../../../components/lib/api";
 import styles from "../../dashboard/page.module.scss";
@@ -85,6 +84,7 @@ function statusClass(status) {
     "In Transit": styles.pickup,
     "Out for Delivery": styles.pickup,
     "In Aeidth": styles.pickup,
+    "In Aeidth, Repair Pending": styles.pickup,
     "Failed Delivery": styles.rejected,
     Cancelled: styles.rejected,
   };
@@ -98,6 +98,8 @@ export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [recentLoading, setRecentLoading] = useState(true);
   const [error, setError] = useState("");
+  // Errors from actions (approve, reject, cancel…) — shown as a banner so the list stays visible
+  const [actionError, setActionError] = useState("");
   const [actingId, setActingId] = useState(null);
 
   const loadStats = () => {
@@ -108,8 +110,9 @@ export default function AdminDashboardPage() {
   };
 
   const loadRecentRmas = () => {
-    getAdminRmas()
-      .then((res) => setRecentRmas((res.data || []).slice(0, 5)))
+    // Only the 5 newest — the server would otherwise build summaries for every RMA
+    getAdminRmas("", undefined, { limit: 5 })
+      .then((res) => setRecentRmas(res.data || []))
       .catch(() => setRecentRmas([]))
       .finally(() => setRecentLoading(false));
   };
@@ -126,7 +129,7 @@ export default function AdminDashboardPage() {
       loadRecentRmas();
       loadStats();
     } catch (err) {
-      setError(err.message);
+      setActionError(err.message);
     } finally {
       setActingId(null);
     }
@@ -149,24 +152,12 @@ export default function AdminDashboardPage() {
       loadRecentRmas();
       loadStats();
     } catch (err) {
-      setError(err.message);
+      setActionError(err.message);
     } finally {
       setActingId(null);
     }
   };
 
-  const handleRequestPickup = async (id) => {
-    setActingId(id);
-    try {
-      await requestPickupForRma(id);
-      loadRecentRmas();
-      loadStats();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setActingId(null);
-    }
-  };
 
   const handleRetryPickup = async (id, shipmentId) => {
     setActingId(id);
@@ -175,7 +166,7 @@ export default function AdminDashboardPage() {
       loadRecentRmas();
       loadStats();
     } catch (err) {
-      setError(err.message);
+      setActionError(err.message);
     } finally {
       setActingId(null);
     }
@@ -198,6 +189,17 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
+        {actionError && (
+          <div
+            role="alert"
+            style={{ color: "var(--status-rejected-text)", margin: "0 0 0.75rem", display: "flex", gap: "0.75rem" }}
+          >
+            <span>{actionError}</span>
+            <button type="button" className={styles.linkBtn} onClick={() => setActionError("")}>
+              Dismiss
+            </button>
+          </div>
+        )}
         {error ? (
           <div className={styles.card}>
             <div className={styles.empty}>{error}</div>
@@ -305,14 +307,14 @@ export default function AdminDashboardPage() {
                             </>
                           )}
                           {r.status === "Approved" && (
-                            <button
+                            <Link
+                              href="/admin/pickups"
                               className={styles.viewBtn}
                               style={{ border: "1px solid var(--border)" }}
-                              disabled={actingId === r.id}
-                              onClick={() => handleRequestPickup(r.id)}
+                              title="Select this dealer's approved RMAs and request one pickup"
                             >
                               Request Pickup
-                            </button>
+                            </Link>
                           )}
                           {r.needs_pickup_retry && (
                             <button

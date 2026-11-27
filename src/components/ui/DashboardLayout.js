@@ -36,6 +36,10 @@ export default function DashboardLayout({
   useEffect(() => {
     const name = localStorage.getItem(nameStorageKey);
     if (name) setDealerName(name);
+    // Profile page broadcasts this after saving a new name
+    const onNameChanged = (e) => e.detail && setDealerName(e.detail);
+    window.addEventListener("profile:name-changed", onNameChanged);
+    return () => window.removeEventListener("profile:name-changed", onNameChanged);
   }, [nameStorageKey]);
 
   useEffect(() => {
@@ -57,7 +61,11 @@ export default function DashboardLayout({
 
   const title =
     pageTitles[pathname] ||
-    (pathname.startsWith("/rmas/") ? "RMA Details" : fallbackTitle);
+    (pathname.startsWith("/rmas/") || pathname.startsWith("/admin/rmas/")
+      ? "RMA Details"
+      : pathname.startsWith("/admin/dealers/")
+        ? "Dealer Details"
+        : fallbackTitle);
 
   const initials = dealerName
     .split(" ")

@@ -9,6 +9,8 @@ import styles from "../../rmas/page.module.scss";
 
 const TABS = [
   { label: "All", value: "" },
+  // Item has arrived at Aeidth and is waiting for a technician — the most actionable queue
+  { label: "Pending", value: "PENDING" },
   { label: "In Progress", value: "IN_PROGRESS" },
   { label: "Completed", value: "COMPLETED" },
   { label: "Unrepairable", value: "UNREPAIRABLE" },

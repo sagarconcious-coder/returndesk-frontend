@@ -149,6 +149,8 @@ export default function Sidebar({
   const handleLogout = () => {
     removeToken();
     disconnectSocket();
+    // Don't leave the previous user's name behind on a shared computer
+    localStorage.removeItem(logoutPath.startsWith("/admin") ? "adminName" : "dealerName");
     router.push(logoutPath);
   };
 

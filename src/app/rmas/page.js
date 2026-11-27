@@ -6,7 +6,7 @@ import DashboardLayout from "../../components/ui/DashboardLayout";
 import { getMyRmas } from "../../components/lib/api";
 import styles from "./page.module.scss";
 
-const TABS = ["All", "Pending Approval", "In Progress", "Completed", "Rejected"];
+const TABS = ["All", "Pending Approval", "In Progress", "Completed", "Rejected", "Cancelled"];
 
 function statusClass(status) {
   const map = {
@@ -22,6 +22,7 @@ function statusClass(status) {
     "In Transit": styles.pickup,
     "Out for Delivery": styles.pickup,
     "In Aeidth": styles.pickup,
+    "In Aeidth, Repair Pending": styles.pickup,
     "Failed Delivery": styles.rejected,
     Cancelled: styles.rejected,
   };
@@ -48,8 +49,9 @@ export default function MyRmasPage() {
           if (activeTab === "Pending Approval") return r.status === "Pending Approval";
           if (activeTab === "Completed") return r.status === "Completed";
           if (activeTab === "Rejected") return r.status === "Rejected";
+          if (activeTab === "Cancelled") return r.status === "Cancelled";
           // In Progress = approved and moving through pickup / repair / return shipping
-          return !["Pending Approval", "Completed", "Rejected"].includes(r.status);
+          return !["Pending Approval", "Completed", "Rejected", "Cancelled"].includes(r.status);
         });
 
   return (

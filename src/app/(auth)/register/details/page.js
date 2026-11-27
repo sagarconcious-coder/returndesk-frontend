@@ -186,7 +186,7 @@ function RegisterDetailsForm() {
               </div>
 
               <div className={styles.inputGroup}>
-                <label>GST Number</label>
+                <label>GST Number (optional)</label>
                 <input
                   className={styles.input}
                   name="gst_number"

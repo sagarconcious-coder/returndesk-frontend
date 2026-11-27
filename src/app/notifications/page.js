@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import DashboardLayout from "../../components/ui/DashboardLayout";
 import {
@@ -124,6 +125,14 @@ export default function NotificationsPage() {
                   <div className={styles.notifContent}>
                     <div className={styles.notifTitle}>{n.title}</div>
                     <div className={styles.notifMsg}>{n.message}</div>
+                    {n.rma_id && (
+                      <Link
+                        href={`/rmas/${n.rma_id}`}
+                        style={{ fontSize: "0.78rem", color: "var(--primary)", fontWeight: 500 }}
+                      >
+                        View RMA →
+                      </Link>
+                    )}
                     <div className={styles.notifTime}>{n.time}</div>
                   </div>
                   {!n.read && <div className={styles.unreadBadge} />}

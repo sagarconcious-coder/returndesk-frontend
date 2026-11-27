@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import DashboardLayout from "../../../components/ui/DashboardLayout";
 import ADMIN_NAV, { ADMIN_PAGE_TITLES } from "../../../components/ui/adminNav";
-import { changeAdminPassword } from "../../../components/lib/api";
+import { changeAdminPassword, getAdminProfile, updateAdminProfile } from "../../../components/lib/api";
 import { removeToken } from "../../../components/hooks/useAuth";
 import { disconnectSocket } from "../../../components/lib/socket";
 import styles from "../../rmas/page.module.scss";
@@ -18,6 +18,46 @@ export default function AdminAccountPage() {
   const [message, setMessage] = useState("");
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  // ── Profile (name) ──
+  const [profile, setProfile] = useState(null);
+  const [name, setName] = useState("");
+  const [savingName, setSavingName] = useState(false);
+  const [nameError, setNameError] = useState("");
+  const [nameMessage, setNameMessage] = useState("");
+
+  useEffect(() => {
+    getAdminProfile()
+      .then((res) => {
+        setProfile(res.data);
+        setName(res.data?.name || "");
+      })
+      .catch((err) => setNameError(err.message));
+  }, []);
+
+  const handleNameSave = async (e) => {
+    e.preventDefault();
+    setNameError("");
+    setNameMessage("");
+    if (!name.trim()) {
+      setNameError("Name is required.");
+      return;
+    }
+    setSavingName(true);
+    try {
+      const res = await updateAdminProfile({ name: name.trim() });
+      setProfile(res.data);
+      setName(res.data.name);
+      localStorage.setItem("adminName", res.data.name);
+      // Header (DashboardLayout) listens for this to update the displayed name
+      window.dispatchEvent(new CustomEvent("profile:name-changed", { detail: res.data.name }));
+      setNameMessage("Name updated.");
+    } catch (err) {
+      setNameError(err.message);
+    } finally {
+      setSavingName(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -63,6 +103,42 @@ export default function AdminAccountPage() {
       <div className={styles.page}>
         <div className={styles.header}>
           <h2>Account</h2>
+        </div>
+
+        <div className={styles.card} style={{ padding: "1.25rem", marginBottom: "1rem" }}>
+          <h3 style={{ fontSize: "1rem", marginBottom: "0.75rem" }}>Profile</h3>
+          <form
+            onSubmit={handleNameSave}
+            style={{ display: "flex", flexDirection: "column", gap: "0.75rem", maxWidth: 360 }}
+          >
+            <label style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+              Name
+              <input
+                className={styles.formInput}
+                value={name}
+                maxLength={255}
+                onChange={(e) => setName(e.target.value)}
+                disabled={!profile}
+                required
+              />
+            </label>
+            {profile && (
+              <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+                Email: <strong style={{ color: "var(--text)" }}>{profile.email}</strong> · Role:{" "}
+                <strong style={{ color: "var(--text)" }}>{profile.role === "SUPER_ADMIN" ? "Super Admin" : "Admin"}</strong>
+              </div>
+            )}
+            {nameError && <div style={{ color: "var(--status-rejected-text)", fontSize: "0.85rem" }}>{nameError}</div>}
+            {nameMessage && <div style={{ color: "var(--status-approved-text)", fontSize: "0.85rem" }}>{nameMessage}</div>}
+            <button
+              type="submit"
+              className={styles.viewBtn}
+              style={{ alignSelf: "flex-start", border: "1px solid var(--border)" }}
+              disabled={savingName || !profile || name.trim() === profile.name}
+            >
+              {savingName ? "Saving…" : "Save Name"}
+            </button>
+          </form>
         </div>
 
         <div className={styles.card} style={{ padding: "1.25rem" }}>

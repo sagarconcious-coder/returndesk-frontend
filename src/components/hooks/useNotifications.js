@@ -18,7 +18,9 @@ export const useNotifications = () => {
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
-    const isAdmin = !!getAdminRole();
+    // getAdminRole() returns the token's role claim — "dealer" for dealers, so check the value
+    const role = getAdminRole();
+    const isAdmin = role === "admin" || role === "super_admin";
     const fetchNotifications = isAdmin ? getAdminNotifications : getNotifications;
 
     fetchNotifications()

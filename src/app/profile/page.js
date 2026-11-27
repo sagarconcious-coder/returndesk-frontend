@@ -79,8 +79,13 @@ export default function ProfilePage() {
     setProfileErr("");
     setSavingProfile(true);
     try {
-      await updateProfile(profile);
-      localStorage.setItem("dealerName", profile.name);
+      const res = await updateProfile(profile);
+      // Show what the server actually stored (it normalises e.g. the mobile number)
+      const saved = res?.data || profile;
+      setProfile((p) => ({ ...p, ...saved }));
+      localStorage.setItem("dealerName", saved.name);
+      // Let the header (DashboardLayout) pick up the new name right away
+      window.dispatchEvent(new CustomEvent("profile:name-changed", { detail: saved.name }));
       setProfileMsg("Profile updated successfully.");
     } catch (err) {
       setProfileErr(err.message);

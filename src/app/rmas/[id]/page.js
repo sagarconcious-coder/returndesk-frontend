@@ -1,13 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import DashboardLayout from "../../../components/ui/DashboardLayout";
-import { getRmaById } from "../../../components/lib/api";
+import {
+  getRmaById,
+  cancelRma,
+  presignUpload,
+  uploadFileToS3,
+  addRmaAttachments,
+} from "../../../components/lib/api";
+import { useDialog } from "../../../components/ui/DialogProvider";
 import styles from "./page.module.scss";
 
 const TABS = ["Details", "Status History", "Shipments", "Attachments"];
+const MAX_UPLOAD_SIZE = 10 * 1024 * 1024; // same 10 MB cap as RMA creation
 
 const REPAIR_STATUS_LABELS = {
   PENDING: "Pending",
@@ -41,15 +49,24 @@ function statusClass(status) {
 // Attachments live on S3 (a different origin), so a plain <a download> is
 // ignored by the browser — it just navigates/previews instead of saving.
 // Fetching as a blob and downloading that (same-origin) is what actually forces it.
+// If that fetch is blocked (bucket CORS) or fails, fall back to opening the file in a new tab.
 const downloadAttachment = async (att) => {
-  const res = await fetch(att.url);
-  const blob = await res.blob();
-  const blobUrl = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = blobUrl;
-  link.download = att.name;
-  link.click();
-  URL.revokeObjectURL(blobUrl);
+  try {
+    const res = await fetch(att.url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = blobUrl;
+    link.download = att.name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    // Revoking immediately can cancel the download in some browsers
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
+  } catch {
+    window.open(att.url, "_blank", "noopener,noreferrer");
+  }
 };
 
 export default function RmaDetailPage() {
@@ -59,6 +76,84 @@ export default function RmaDetailPage() {
   const [tab, setTab] = useState("Details");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState("");
+  const { prompt } = useDialog();
+  const fileInputRef = useRef(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
+  const [uploadSuccess, setUploadSuccess] = useState("");
+  const [dragOver, setDragOver] = useState(false);
+
+  // Upload more files after the RMA was raised: presign → PUT to S3 → attach to the RMA.
+  // Called from the file picker and from drag & drop.
+  const uploadFiles = async (picked) => {
+    if (!picked.length || uploading) return;
+    setUploadError("");
+    setUploadSuccess("");
+
+    const tooBig = picked.find((f) => f.size > MAX_UPLOAD_SIZE);
+    if (tooBig) return setUploadError(`${tooBig.name} is larger than 10 MB.`);
+    if (picked.length > rma.attachments_remaining) {
+      return setUploadError(
+        `You can add ${rma.attachments_remaining} more file${rma.attachments_remaining === 1 ? "" : "s"} to this RMA.`,
+      );
+    }
+
+    setUploading(true);
+    try {
+      const attachments = [];
+      for (const file of picked) {
+        const presign = await presignUpload(file.name, file.type, file.size);
+        await uploadFileToS3(presign.data.upload_url, file);
+        attachments.push({ file_name: file.name, key: presign.data.key, kind: "file" });
+      }
+      await addRmaAttachments(rma.rma_number, attachments);
+      const res = await getRmaById(id);
+      setRma(res.data);
+      setUploadSuccess(`${attachments.length} file${attachments.length === 1 ? "" : "s"} uploaded.`);
+    } catch (err) {
+      setUploadError(err.message || "Upload failed. Please try again.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleAddFiles = (e) => {
+    const picked = Array.from(e.target.files || []);
+    e.target.value = ""; // lets the same file be picked again after an error
+    uploadFiles(picked);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setDragOver(false);
+    uploadFiles(Array.from(e.dataTransfer.files || []));
+  };
+
+  const handleCancel = async () => {
+    const reason = await prompt({
+      title: `Cancel ${rma.rma_number}?`,
+      label: "Reason",
+      placeholder: "e.g. The unit started working again",
+      multiline: true,
+      confirmLabel: "Cancel RMA",
+      cancelLabel: "Keep RMA",
+      danger: true,
+    });
+    if (reason === null) return;
+    setCancelling(true);
+    setCancelError("");
+    try {
+      await cancelRma(rma.rma_number, reason);
+      const res = await getRmaById(id);
+      setRma(res.data);
+    } catch (err) {
+      setCancelError(err.message);
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   useEffect(() => {
     getRmaById(id)
@@ -66,7 +161,13 @@ export default function RmaDetailPage() {
         setRma(res.data);
         setError(null);
       })
-      .catch(() => setError("Couldn't load this RMA. Please try again."))
+      .catch((err) =>
+        setError(
+          /not found|do not own/i.test(err.message || "")
+            ? "This RMA doesn't exist or isn't yours."
+            : "Couldn't load this RMA. Please try again.",
+        ),
+      )
       .finally(() => setLoading(false));
   }, [id]);
 
@@ -85,7 +186,10 @@ export default function RmaDetailPage() {
           style={{ padding: "2rem", color: "var(--text-muted)" }}
           role="alert"
         >
-          {error}
+          {error}{" "}
+          <Link href="/rmas" style={{ color: "var(--primary)" }}>
+            Back to My RMAs
+          </Link>
         </div>
       </DashboardLayout>
     );
@@ -114,8 +218,24 @@ export default function RmaDetailPage() {
             <span className={`${styles.badge} ${statusClass(rma.status)}`}>
               {rma.status}
             </span>
+            {rma.can_cancel && (
+              <button
+                type="button"
+                className={styles.linkBtn}
+                style={{ marginLeft: "auto", border: "1px solid var(--border)", color: "var(--status-rejected-text)" }}
+                disabled={cancelling}
+                onClick={handleCancel}
+              >
+                {cancelling ? "Cancelling…" : "Cancel RMA"}
+              </button>
+            )}
           </div>
         </div>
+        {cancelError && (
+          <div role="alert" style={{ color: "var(--status-rejected-text)", margin: "0 0 0.75rem" }}>
+            {cancelError}
+          </div>
+        )}
 
         {/* Tabs */}
         <div className={styles.card}>
@@ -164,6 +284,12 @@ export default function RmaDetailPage() {
                   ))}
                 </div>
               </div>
+              {rma.cancellation_reason && (
+                <div className={styles.detailSection} style={{ marginTop: "1rem" }}>
+                  <h4>Cancellation Reason</h4>
+                  <p style={{ fontSize: "0.875rem", lineHeight: 1.5 }}>{rma.cancellation_reason}</p>
+                </div>
+              )}
               {rma.rejection_reason && (
                 <div className={styles.detailSection} style={{ marginTop: "1rem" }}>
                   <h4>Rejection Reason</h4>
@@ -255,7 +381,7 @@ export default function RmaDetailPage() {
                       <th>Courier</th>
                       <th>Tracking</th>
                       <th>Status</th>
-                      <th>ETA</th>
+                      <th>Delivered On</th>
                       <th>Action</th>
                     </tr>
                   </thead>
@@ -281,12 +407,13 @@ export default function RmaDetailPage() {
                         </td>
                         <td style={{ color: "var(--text-muted)" }}>{s.eta}</td>
                         <td>
-                          <Link
-                            href={`/shipments?track=${s.tracking}`}
-                            className={styles.linkBtn}
-                          >
-                            Track
-                          </Link>
+                          {s.tracking ? (
+                            <Link href={`/shipments?track=${encodeURIComponent(s.tracking)}`} className={styles.linkBtn}>
+                              Track
+                            </Link>
+                          ) : (
+                            <span style={{ color: "var(--text-muted)" }}>Not booked yet</span>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -325,16 +452,17 @@ export default function RmaDetailPage() {
                         </span>
                       </div>
                       <div className={styles.recordCardRow}>
-                        <span className={styles.label}>ETA</span>
+                        <span className={styles.label}>Delivered On</span>
                         <span className={styles.value}>{s.eta}</span>
                       </div>
                       <div className={styles.recordCardActions}>
-                        <Link
-                          href={`/shipments?track=${s.tracking}`}
-                          className={styles.linkBtn}
-                        >
-                          Track
-                        </Link>
+                        {s.tracking ? (
+                          <Link href={`/shipments?track=${encodeURIComponent(s.tracking)}`} className={styles.linkBtn}>
+                            Track
+                          </Link>
+                        ) : (
+                          <span style={{ color: "var(--text-muted)" }}>Not booked yet</span>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -346,15 +474,75 @@ export default function RmaDetailPage() {
           {/* Attachments */}
           {tab === "Attachments" && (
             <>
+              {rma.can_add_attachments && (
+                <div className={styles.uploadArea}>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    accept="image/*,.pdf,.mp4,.mov"
+                    hidden
+                    onChange={handleAddFiles}
+                  />
+                  <button
+                    type="button"
+                    className={`${styles.uploadBox} ${dragOver ? styles.uploadBoxActive : ""}`}
+                    disabled={uploading}
+                    onClick={() => fileInputRef.current?.click()}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragOver(true);
+                    }}
+                    onDragLeave={() => setDragOver(false)}
+                    onDrop={handleDrop}
+                  >
+                    <span className={styles.uploadIcon} aria-hidden="true">
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="17 8 12 3 7 8" />
+                        <line x1="12" y1="3" x2="12" y2="15" />
+                      </svg>
+                    </span>
+                    <span className={styles.uploadTitle}>
+                      {uploading ? "Uploading…" : "Upload photos"}
+                    </span>
+                    <span className={styles.uploadHint}>
+                      {uploading
+                        ? "Please keep this page open"
+                        : "Click to choose files, or drag them here"}
+                    </span>
+                    <span className={styles.uploadMeta}>
+                      Images, PDF or video · max 10 MB each · {rma.attachments_remaining} more file
+                      {rma.attachments_remaining === 1 ? "" : "s"} allowed
+                    </span>
+                  </button>
+                  {uploadError && (
+                    <div role="alert" className={styles.uploadError}>
+                      {uploadError}
+                    </div>
+                  )}
+                  {uploadSuccess && (
+                    <div role="status" className={styles.uploadSuccess}>
+                      {uploadSuccess}
+                    </div>
+                  )}
+                </div>
+              )}
               {!rma.attachments || rma.attachments.length === 0 ? (
-                <div className={styles.empty}>No attachments.</div>
+                !rma.can_add_attachments && <div className={styles.empty}>No attachments.</div>
               ) : (
                 <table className={styles.table}>
                   <thead>
                     <tr>
                       <th>File Name</th>
                       <th>Type</th>
-                      <th>Size</th>
                       <th>Action</th>
                     </tr>
                   </thead>
@@ -370,9 +558,6 @@ export default function RmaDetailPage() {
                           }}
                         >
                           {att.type}
-                        </td>
-                        <td style={{ color: "var(--text-muted)" }}>
-                          {att.size}
                         </td>
                         <td>
                           <button
@@ -403,10 +588,6 @@ export default function RmaDetailPage() {
                         >
                           {att.type}
                         </span>
-                      </div>
-                      <div className={styles.recordCardRow}>
-                        <span className={styles.label}>Size</span>
-                        <span className={styles.value}>{att.size}</span>
                       </div>
                       <div className={styles.recordCardActions}>
                         <button

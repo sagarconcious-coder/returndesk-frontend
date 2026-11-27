@@ -77,6 +77,23 @@ export default function CreateRmaPage() {
   const [audioNote, setAudioNote] = useState(null);
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
+  const audioStreamRef = useRef(null);
+  const audioUrlRef = useRef(null);
+
+  // Leaving the page mid-recording must release the microphone (otherwise the browser's
+  // recording indicator stays on) and free the recorded note's object URL.
+  useEffect(
+    () => () => {
+      const recorder = mediaRecorderRef.current;
+      if (recorder && recorder.state !== "inactive") {
+        recorder.onstop = null;
+        recorder.stop();
+      }
+      audioStreamRef.current?.getTracks().forEach((t) => t.stop());
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+    },
+    [],
+  );
 
   const [form, setForm] = useState({
     product_name: "",
@@ -151,12 +168,16 @@ export default function CreateRmaPage() {
       return;
     }
     const recorder = new MediaRecorder(stream);
+    audioStreamRef.current = stream;
     audioChunksRef.current = [];
     recorder.ondataavailable = (e) => audioChunksRef.current.push(e.data);
     recorder.onstop = () => {
       const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || "audio/webm" });
-      setAudioNote({ blob, url: URL.createObjectURL(blob) });
+      const url = URL.createObjectURL(blob);
+      audioUrlRef.current = url;
+      setAudioNote({ blob, url });
       stream.getTracks().forEach((t) => t.stop());
+      audioStreamRef.current = null;
     };
     mediaRecorderRef.current = recorder;
     recorder.start();
@@ -170,6 +191,7 @@ export default function CreateRmaPage() {
 
   const removeAudioNote = () => {
     if (audioNote?.url) URL.revokeObjectURL(audioNote.url);
+    audioUrlRef.current = null;
     setAudioNote(null);
   };
 

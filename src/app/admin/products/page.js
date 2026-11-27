@@ -34,6 +34,10 @@ const FIELDS = [
   "dispatch_mode",
   "courier_name",
   "tracking_number",
+  "weight_kg",
+  "length_cm",
+  "breadth_cm",
+  "height_cm",
 ];
 
 const EMPTY_FORM = Object.fromEntries(FIELDS.map((f) => [f, f === "warranty_months" ? "36" : ""]));
@@ -62,11 +66,20 @@ const HEADER_ALIASES = {
   tracking: "tracking_number",
   tracking_no: "tracking_number",
   tracking_number: "tracking_number",
+  weight: "weight_kg",
+  weight_kg: "weight_kg",
+  length: "length_cm",
+  length_cm: "length_cm",
+  breadth: "breadth_cm",
+  breadth_cm: "breadth_cm",
+  width: "breadth_cm",
+  height: "height_cm",
+  height_cm: "height_cm",
 };
 
 const CSV_TEMPLATE =
-  "serial_number,product_name,warranty_months,invoice_number,invoice_date,invoice_location,grn_date,grn_location,dispatch_mode,courier_name,tracking_number\n" +
-  "CH7XW24050012,Charger 48V 10A,36,INV-1001,2025-01-10,Delhi,2025-01-14,Gurugram WH,COURIER,BlueDart,BD123456\n";
+  "serial_number,product_name,warranty_months,invoice_number,invoice_date,invoice_location,grn_date,grn_location,dispatch_mode,courier_name,tracking_number,weight_kg,length_cm,breadth_cm,height_cm\n" +
+  "CH7XW24050012,Charger 48V 10A,36,INV-1001,2025-01-10,Delhi,2025-01-14,Gurugram WH,COURIER,BlueDart,BD123456,1.2,25,20,12\n";
 
 const today = () => new Date().toISOString().split("T")[0];
 
@@ -224,6 +237,27 @@ function ProductFields({ form, onChange, showSerial = true, requireAll = true })
       <Field label="Tracking Number">
         <input className={styles.formInput} value={form.tracking_number} onChange={set("tracking_number")} />
       </Field>
+      {/* Packed parcel size — sent to the courier when this unit is picked up / shipped back.
+          Leave empty to use the default size configured on the server. */}
+      {[
+        ["weight_kg", "Packed Weight (kg)", "0.01", "100"],
+        ["length_cm", "Box Length (cm)", "0.1", "300"],
+        ["breadth_cm", "Box Breadth (cm)", "0.1", "300"],
+        ["height_cm", "Box Height (cm)", "0.1", "300"],
+      ].map(([key, label, step, max]) => (
+        <Field key={key} label={label}>
+          <input
+            className={styles.formInput}
+            type="number"
+            min={step}
+            max={max}
+            step={step}
+            value={form[key]}
+            onChange={set(key)}
+            placeholder="Default"
+          />
+        </Field>
+      ))}
     </div>
   );
 }

@@ -9,7 +9,10 @@ import {
   getAdminDealerById,
   getAdminRmas,
   requestPickup,
+  approveAdminDealer,
+  rejectAdminDealer,
 } from "@/components/lib/api";
+import { useDialog } from "@/components/ui/DialogProvider";
 import styles from "@/app/rmas/page.module.scss";
 function statusClass(status) {
   const map = {
@@ -25,6 +28,7 @@ function statusClass(status) {
     "In Transit": styles.pickup,
     "Out for Delivery": styles.pickup,
     "In Aeidth": styles.pickup,
+    "In Aeidth, Repair Pending": styles.pickup,
     "Failed Delivery": styles.rejected,
     Cancelled: styles.rejected,
   };
@@ -41,6 +45,52 @@ export default function AdminDealerDetailPage() {
   const [selected, setSelected] = useState(new Set());
   const [requesting, setRequesting] = useState(false);
   const [pickupError, setPickupError] = useState("");
+  const [acting, setActing] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const { prompt, confirm } = useDialog();
+
+  // Only approved RMAs with no pickup yet can be picked up
+  const canPickup = (r) => r.status === "Approved";
+
+  /////////////////////////////////// Approve / reject (or suspend) this dealer
+  const handleApprove = async () => {
+    const ok = await confirm({ title: "Approve dealer?", message: "They will be able to log in and raise RMAs." });
+    if (!ok) return;
+    setActing(true);
+    setActionError("");
+    try {
+      const res = await approveAdminDealer(id);
+      setDealer((d) => ({ ...d, ...res.data }));
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleReject = async () => {
+    const suspending = dealer.status === "ACTIVE";
+    const reason = await prompt({
+      title: suspending ? "Suspend dealer" : "Reject dealer",
+      label: "Reason",
+      placeholder: "This is shown to the dealer",
+      required: true,
+      multiline: true,
+      confirmLabel: suspending ? "Suspend" : "Reject",
+      danger: true,
+    });
+    if (reason === null) return;
+    setActing(true);
+    setActionError("");
+    try {
+      const res = await rejectAdminDealer(id, reason);
+      setDealer((d) => ({ ...d, ...res.data }));
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setActing(false);
+    }
+  };
 
   /////////////////////////////////// Handle Pickup Request
   const handlePickupRequest = async () => {
@@ -137,9 +187,34 @@ export default function AdminDealerDetailPage() {
           </svg>
           Back
         </button>
-        <div className={styles.header}>
-          <h2>{dealer.full_name}</h2>
+        <div className={styles.header} style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+          <h2 style={{ marginRight: "auto" }}>{dealer.full_name}</h2>
+          {dealer.status !== "ACTIVE" && (
+            <button
+              className={styles.viewBtn}
+              style={{ border: "1px solid var(--border)" }}
+              disabled={acting}
+              onClick={handleApprove}
+            >
+              {dealer.status === "REJECTED" ? "Re-approve" : "Approve"}
+            </button>
+          )}
+          {dealer.status !== "REJECTED" && (
+            <button
+              className={styles.viewBtn}
+              style={{ border: "1px solid var(--border)", color: "var(--status-rejected-text)" }}
+              disabled={acting}
+              onClick={handleReject}
+            >
+              {dealer.status === "ACTIVE" ? "Suspend" : "Reject"}
+            </button>
+          )}
         </div>
+        {actionError && (
+          <div role="alert" style={{ color: "var(--status-rejected-text)", marginBottom: "0.75rem" }}>
+            {actionError}
+          </div>
+        )}
 
         {/* dealer info card — piece 3 goes here */}
         <div
@@ -171,7 +246,7 @@ export default function AdminDealerDetailPage() {
             <div>
               <span style={{ color: "var(--text-muted)" }}>GST</span>
               <br />
-              {dealer.gst_number}
+              {dealer.gst_number || "—"}
             </div>
             <div>
               <span style={{ color: "var(--text-muted)" }}>Address</span>
@@ -209,11 +284,14 @@ export default function AdminDealerDetailPage() {
                   {rmas.map((r) => (
                     <tr key={r.id}>
                       <td>
-                        <input
-                          type="checkbox"
-                          checked={selected.has(r.id)}
-                          onChange={() => toggleSelect(r.id)}
-                        />
+                        {canPickup(r) && (
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${r.rma_number} for pickup`}
+                            checked={selected.has(r.id)}
+                            onChange={() => toggleSelect(r.id)}
+                          />
+                        )}
                       </td>
                       <td>
                         <Link
@@ -251,28 +329,30 @@ export default function AdminDealerDetailPage() {
               <div className={styles.cardList}>
                 {rmas.map((r) => (
                   <div key={r.id} className={styles.rmaCard}>
-                    <label
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "0.5rem",
-                        marginBottom: "0.4rem",
-                      }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selected.has(r.id)}
-                        onChange={() => toggleSelect(r.id)}
-                      />
-                      <span
+                    {canPickup(r) && (
+                      <label
                         style={{
-                          fontSize: "0.78rem",
-                          color: "var(--text-muted)",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "0.5rem",
+                          marginBottom: "0.4rem",
                         }}
                       >
-                        Select
-                      </span>
-                    </label>
+                        <input
+                          type="checkbox"
+                          checked={selected.has(r.id)}
+                          onChange={() => toggleSelect(r.id)}
+                        />
+                        <span
+                          style={{
+                            fontSize: "0.78rem",
+                            color: "var(--text-muted)",
+                          }}
+                        >
+                          Select for pickup
+                        </span>
+                      </label>
+                    )}
                     <div className={styles.rmaCardTop}>
                       <Link
                         href={`/admin/rmas/${r.rma_number}`}
