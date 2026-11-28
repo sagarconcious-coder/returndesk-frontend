@@ -6,13 +6,16 @@ import DashboardLayout from "../../../components/ui/DashboardLayout";
 import SerialScanner from "../../../components/ui/SerialScanner";
 import {
   createRma,
-  presignUpload,
-  uploadFileToS3,
+  uploadFile,
   getProfile,
   verifyProduct,
 } from "../../../components/lib/api";
+import { compressImage } from "../../../components/lib/compressImage";
+import { isTooLarge, tooLargeMessage, UPLOAD_LIMITS_TEXT } from "../../../components/lib/uploadLimits";
 import styles from "./page.module.scss";
 import { ADDRESS_INPUT_PROPS, PINCODE_INPUT_PROPS, addressProblems } from "../../../components/lib/address";
+import { StateSelect, CityOptions, PincodeHint } from "../../../components/ui/AddressFields";
+import usePincodeAutofill from "../../../components/hooks/usePincodeAutofill";
 
 const STEPS = ["Product Info", "Attachments", "Review & Submit"];
 
@@ -55,8 +58,7 @@ function CheckIcon() {
   );
 }
 ////////////////////////////////////// Function to decide if charge applies
-const MAX_UPLOAD_SIZE = 10 * 1024 * 1024;
-const MAX_FILES = 5;
+const MAX_FILES = 4;
 const isChargable = (f, v) => v?.warranty_status === "Out of Warranty" || f.issue_type === "Physical damage";
 
 export default function CreateRmaPage() {
@@ -199,6 +201,16 @@ export default function CreateRmaPage() {
     setForm((f) => ({ ...f, [key]: e.target.value }));
   };
 
+  const pincodeLookup = usePincodeAutofill({
+    getCity: () => form.pickup_city,
+    onFill: ({ state, city }) =>
+      setForm((f) => ({
+        ...f,
+        pickup_state: state,
+        ...(city !== undefined && { pickup_city: city }),
+      })),
+  });
+
   const handleScanned = (text) => {
     setForm((f) => ({ ...f, product_serial: text }));
     setVerified(null);
@@ -207,31 +219,30 @@ export default function CreateRmaPage() {
   // Patch one file entry by id. If the file was removed mid-upload, nothing matches → no-op.
   const updateItem = (id, patch) => setFiles((list) => list.map((it) => (it.id === id ? { ...it, ...patch } : it)));
 
-  // presign → PUT to S3 → remember the key. Used for first upload AND Retry.
+  // Upload to the API → remember the key it returns. Used for first upload AND Retry.
   const uploadItem = async (id, file) => {
     updateItem(id, { status: "uploading", error: "" });
     try {
-      const presign = await presignUpload(file.name, file.type, file.size);
-      await uploadFileToS3(presign.data.upload_url, file);
+      const res = await uploadFile(file);
       ////// Update each item in files
       //   {
       //   id: crypto.randomUUID(),
       //   file,
       //   status: "done", // like change status to done
-      //   key: presign.data.key, the key updated from the presign(got from the server)
-      //   file_url: null,  // same with the file_url ( jo bhi backend server ne bheji)
+      //   key: res.data.key, the key returned by the server (sent again on submit)
       //   error: "",
       // }
-      updateItem(id, { status: "done", key: presign.data.key, file_url: presign.data.file_url });
+      updateItem(id, { status: "done", key: res.data.key });
     } catch (err) {
       updateItem(id, { status: "failed", error: err.message || "Upload failed" });
     }
   };
 
-  const addFiles = (incoming) => {
-    const picked = Array.from(incoming);
-    const tooBig = picked.filter((f) => f.size > MAX_UPLOAD_SIZE);
-    const ok = picked.filter((f) => f.size <= MAX_UPLOAD_SIZE);
+  const addFiles = async (incoming) => {
+    // Compress photos first so the size check runs on the smaller file
+    const picked = await Promise.all(Array.from(incoming).map(compressImage));
+    const tooBig = picked.filter(isTooLarge);
+    const ok = picked.filter((f) => !isTooLarge(f));
 
     const slots = Math.max(0, MAX_FILES - files.length);
     const accepted = ok.slice(0, slots);
@@ -239,9 +250,7 @@ export default function CreateRmaPage() {
 
     const messages = [];
     if (tooBig.length) {
-      messages.push(
-        `${tooBig.map((f) => f.name).join(", ")} ${tooBig.length > 1 ? "are" : "is"} larger than 10 MB and ${tooBig.length > 1 ? "were" : "was"} not added.`,
-      );
+      messages.push(`${tooBig.map(tooLargeMessage).join("; ")} — not added.`);
     }
     if (overLimit > 0) {
       messages.push(
@@ -255,7 +264,6 @@ export default function CreateRmaPage() {
       file,
       status: "uploading",
       key: null,
-      file_url: null,
       error: "",
     }));
     setFiles((f) => [...f, ...items]);
@@ -300,9 +308,8 @@ export default function CreateRmaPage() {
       if (audioNote) {
         const type = audioNote.blob.type.split(";")[0] || "audio/webm";
         const name = type === "audio/mp4" ? "voice-note.m4a" : "voice-note.webm";
-        const presign = await presignUpload(name, type, audioNote.blob.size);
-        await uploadFileToS3(presign.data.upload_url, new File([audioNote.blob], name, { type }));
-        attachments.push({ file_name: name, key: presign.data.key, kind: "audio" });
+        const upload = await uploadFile(new File([audioNote.blob], name, { type }));
+        attachments.push({ file_name: name, key: upload.data.key, kind: "audio" });
       }
 
       const res = await createRma({ ...form, attachments });
@@ -619,28 +626,6 @@ export default function CreateRmaPage() {
                     </div>
                     <div className={styles.field}>
                       <label>
-                        City <span className={styles.req}>*</span>
-                      </label>
-                      <input
-                        className={styles.input}
-                        placeholder="City"
-                        value={form.pickup_city}
-                        onChange={set("pickup_city")}
-                      />
-                    </div>
-                    <div className={styles.field}>
-                      <label>
-                        State <span className={styles.req}>*</span>
-                      </label>
-                      <input
-                        className={styles.input}
-                        placeholder="State"
-                        value={form.pickup_state}
-                        onChange={set("pickup_state")}
-                      />
-                    </div>
-                    <div className={styles.field}>
-                      <label>
                         Pincode <span className={styles.req}>*</span>
                       </label>
                       <input
@@ -648,7 +633,34 @@ export default function CreateRmaPage() {
                         placeholder="Pincode"
                         value={form.pickup_pincode}
                         {...PINCODE_INPUT_PROPS}
-                        onChange={set("pickup_pincode")}
+                        onChange={(e) => {
+                          set("pickup_pincode")(e);
+                          pincodeLookup.onPincodeChange(e.target.value);
+                        }}
+                      />
+                      <PincodeHint status={pincodeLookup.status} />
+                    </div>
+                    <div className={styles.field}>
+                      <label>
+                        City <span className={styles.req}>*</span>
+                      </label>
+                      <input
+                        className={styles.input}
+                        placeholder="City"
+                        list="pickup-city-options"
+                        value={form.pickup_city}
+                        onChange={set("pickup_city")}
+                      />
+                      <CityOptions id="pickup-city-options" areas={pincodeLookup.areas} />
+                    </div>
+                    <div className={styles.field}>
+                      <label>
+                        State <span className={styles.req}>*</span>
+                      </label>
+                      <StateSelect
+                        className={styles.input}
+                        value={form.pickup_state}
+                        onChange={set("pickup_state")}
                       />
                     </div>
                   </div>
@@ -686,7 +698,7 @@ export default function CreateRmaPage() {
           <div className={styles.card}>
             <div className={styles.cardHeader}>
               <h3>Attachments</h3>
-              <p>Upload relevant files (Invoice, Images, Videos, etc.) — max 10 MB each</p>
+              <p>Upload relevant files (Invoice, Images, Videos, etc.) — up to {MAX_FILES} files</p>
             </div>
             <div className={styles.cardBody}>
               <div
@@ -712,7 +724,7 @@ export default function CreateRmaPage() {
                   <line x1="12" y1="3" x2="12" y2="15" />
                 </svg>
                 <p>Drag &amp; drop files here</p>
-                <span>or click to browse · Max file size: 10 MB</span>
+                <span>or click to browse · Max size: {UPLOAD_LIMITS_TEXT}</span>
                 <input
                   ref={fileInputRef}
                   type="file"

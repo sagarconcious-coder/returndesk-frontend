@@ -6,10 +6,12 @@ const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 ///////////////// Common request method
 const request = async (endpoint, options = {}) => {
   const { headers, redirectOn401 = true, ...rest } = options;
+  // FormData (file uploads) must not get a JSON Content-Type — the browser sets the multipart one itself
+  const isForm = typeof FormData !== "undefined" && rest.body instanceof FormData;
   let res;
   try {
     res = await fetch(`${BASE_URL}${endpoint}`, {
-      headers: { "Content-Type": "application/json", ...headers },
+      headers: { ...(isForm ? {} : { "Content-Type": "application/json" }), ...headers },
       ...rest,
     });
   } catch {
@@ -120,28 +122,18 @@ export const getRecentRmas = () => authRequest("/dealers/dashboard/recent-rmas")
 export const getMyRmas = (params = "") => authRequest(`/rmas/my-rmas${params}`);
 export const getRmaById = (id) => authRequest(`/rmas/${id}`);
 export const createRma = (data) => authRequest("/rmas/create", { method: "POST", body: JSON.stringify(data) });
-// Add more files to an existing RMA — attachments: [{ file_name, key, kind }] (keys from presignUpload)
+// Add more files to an existing RMA — attachments: [{ file_name, key, kind }] (keys from uploadFile)
 export const addRmaAttachments = (id, attachments) =>
   authRequest(`/rmas/${encodeURIComponent(id)}/attachments`, {
     method: "POST",
     body: JSON.stringify({ attachments }),
   });
-///////////////////// Frontend req to backend for presigned url to upload file
-export const presignUpload = (file_name, content_type, file_size) =>
-  authRequest("/uploads/presign", {
-    method: "POST",
-    body: JSON.stringify({ file_name, content_type, file_size }),
-  });
-////////////////////// Function to upload file to Amazon S3
-export const uploadFileToS3 = async (uploadUrl, file) => {
-  const res = await fetch(uploadUrl, {
-    method: "PUT",
-    headers: { "Content-Type": file.type },
-    body: file,
-  });
-  if (!res.ok) {
-    throw new Error(`Upload to S3 failed with status ${res.status}`);
-  }
+///////////////////// Upload one file to the API (stored on the file server) → { data: { key } }
+// The key is sent back later with createRma / addRmaAttachments.
+export const uploadFile = (file) => {
+  const body = new FormData();
+  body.append("file", file, file.name);
+  return authRequest("/uploads", { method: "POST", body });
 };
 
 ////////////////////////////////// Verify Product from the DB

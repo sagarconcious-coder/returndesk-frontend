@@ -7,6 +7,7 @@ import Link from "next/link";
 import { loginDealer } from "../../../components/lib/api";
 import { saveToken } from "../../../components/hooks/useAuth";
 import { disconnectSocket } from "../../../components/lib/socket";
+import PasswordInput from "../../../components/ui/PasswordInput";
 import styles from "../../../styles/auth.module.scss";
 
 // useSearchParams needs a Suspense boundary in the App Router
@@ -79,12 +80,11 @@ function LoginForm() {
                 Forgot Password?
               </Link>
             </div>
-            <input
-              className={styles.input}
-              type="password"
+            <PasswordInput
               placeholder="••••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
               required
             />
           </div>

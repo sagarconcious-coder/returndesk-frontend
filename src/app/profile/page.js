@@ -12,6 +12,8 @@ import { removeToken } from "../../components/hooks/useAuth";
 import { disconnectSocket } from "../../components/lib/socket";
 import styles from "./page.module.scss";
 import { ADDRESS_INPUT_PROPS, PINCODE_INPUT_PROPS, MOBILE_INPUT_PROPS } from "../../components/lib/address";
+import { StateSelect, CityOptions, PincodeHint } from "../../components/ui/AddressFields";
+import usePincodeAutofill from "../../components/hooks/usePincodeAutofill";
 
 function EyeIcon({ open }) {
   return open ? (
@@ -50,6 +52,10 @@ export default function ProfilePage() {
   const [profileMsg, setProfileMsg] = useState("");
   const [profileErr, setProfileErr] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
+  const pincodeLookup = usePincodeAutofill({
+    getCity: () => profile?.city,
+    onFill: (fill) => setProfile((p) => ({ ...p, ...fill })),
+  });
 
   const [pwd, setPwd] = useState({ current: "", new: "", confirm: "" });
   const [pwdMsg, setPwdMsg] = useState("");
@@ -246,20 +252,36 @@ export default function ProfilePage() {
                     }
                   />
                 </div>
+                <div className={styles.field}>
+                  <label>Pincode</label>
+                  <input
+                    className={styles.input}
+                    value={profile.pincode || ""}
+                    {...PINCODE_INPUT_PROPS}
+                    onChange={(e) => {
+                      const pincode = e.target.value;
+                      setProfile((p) => ({ ...p, pincode }));
+                      pincodeLookup.onPincodeChange(pincode);
+                    }}
+                  />
+                  <PincodeHint status={pincodeLookup.status} />
+                </div>
                 <div className={styles.inputRow}>
                   <div className={styles.field}>
                     <label>City</label>
                     <input
                       className={styles.input}
+                      list="profile-city-options"
                       value={profile.city || ""}
                       onChange={(e) =>
                         setProfile((p) => ({ ...p, city: e.target.value }))
                       }
                     />
+                    <CityOptions id="profile-city-options" areas={pincodeLookup.areas} />
                   </div>
                   <div className={styles.field}>
                     <label>State</label>
-                    <input
+                    <StateSelect
                       className={styles.input}
                       value={profile.state || ""}
                       onChange={(e) =>
@@ -267,17 +289,6 @@ export default function ProfilePage() {
                       }
                     />
                   </div>
-                </div>
-                <div className={styles.field}>
-                  <label>Pincode</label>
-                  <input
-                    className={styles.input}
-                    value={profile.pincode || ""}
-                    {...PINCODE_INPUT_PROPS}
-                    onChange={(e) =>
-                      setProfile((p) => ({ ...p, pincode: e.target.value }))
-                    }
-                  />
                 </div>
 
                 {profileMsg && (

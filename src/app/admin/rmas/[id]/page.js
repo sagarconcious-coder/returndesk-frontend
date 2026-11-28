@@ -21,6 +21,8 @@ import {
 } from "../../../../components/lib/api";
 import styles from "../../../rmas/[id]/page.module.scss";
 import { ADDRESS_INPUT_PROPS, PINCODE_INPUT_PROPS, addressProblems } from "../../../../components/lib/address";
+import { StateSelect, CityOptions, PincodeHint } from "../../../../components/ui/AddressFields";
+import usePincodeAutofill from "../../../../components/hooks/usePincodeAutofill";
 
 const BASE_TABS = ["Details", "Status History", "Shipments", "Attachments"];
 
@@ -71,6 +73,15 @@ export default function AdminRmaDetailPage() {
     return_address_city: "",
     return_address_state: "",
     return_address_pincode: "",
+  });
+  const pincodeLookup = usePincodeAutofill({
+    getCity: () => returnAddressForm.return_address_city,
+    onFill: ({ state, city }) =>
+      setReturnAddressForm((f) => ({
+        ...f,
+        return_address_state: state,
+        ...(city !== undefined && { return_address_city: city }),
+      })),
   });
 
   const load = () => {
@@ -595,8 +606,33 @@ export default function AdminRmaDetailPage() {
                           color: "inherit",
                         }}
                       />
+                      <div>
+                        <input
+                          placeholder="Pincode"
+                          value={returnAddressForm.return_address_pincode}
+                          {...PINCODE_INPUT_PROPS}
+                          onChange={(e) => {
+                            setReturnAddressForm({
+                              ...returnAddressForm,
+                              return_address_pincode: e.target.value,
+                            });
+                            pincodeLookup.onPincodeChange(e.target.value);
+                          }}
+                          style={{
+                            width: "100%",
+                            boxSizing: "border-box",
+                            padding: "0.5rem",
+                            borderRadius: "6px",
+                            border: "1px solid var(--border)",
+                            background: "var(--surface)",
+                            color: "inherit",
+                          }}
+                        />
+                        <PincodeHint status={pincodeLookup.status} />
+                      </div>
                       <input
                         placeholder="City"
+                        list="return-city-options"
                         value={returnAddressForm.return_address_city}
                         onChange={(e) =>
                           setReturnAddressForm({
@@ -612,31 +648,13 @@ export default function AdminRmaDetailPage() {
                           color: "inherit",
                         }}
                       />
-                      <input
-                        placeholder="State"
+                      <CityOptions id="return-city-options" areas={pincodeLookup.areas} />
+                      <StateSelect
                         value={returnAddressForm.return_address_state}
                         onChange={(e) =>
                           setReturnAddressForm({
                             ...returnAddressForm,
                             return_address_state: e.target.value,
-                          })
-                        }
-                        style={{
-                          padding: "0.5rem",
-                          borderRadius: "6px",
-                          border: "1px solid var(--border)",
-                          background: "var(--surface)",
-                          color: "inherit",
-                        }}
-                      />
-                      <input
-                        placeholder="Pincode"
-                        value={returnAddressForm.return_address_pincode}
-                        {...PINCODE_INPUT_PROPS}
-                        onChange={(e) =>
-                          setReturnAddressForm({
-                            ...returnAddressForm,
-                            return_address_pincode: e.target.value,
                           })
                         }
                         style={{

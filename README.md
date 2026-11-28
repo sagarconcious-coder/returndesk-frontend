@@ -23,8 +23,9 @@ accepts any `localhost` / LAN origin automatically.
 
    It is baked in at build time — redeploy after changing it.
 3. Vercel → Settings → Domains: add `support-charger.aeidth.com` and create the CNAME it asks for.
-4. The backend's `ALLOWED_ORIGINS` and the storage bucket's CORS rules must include
-   `https://support-charger.aeidth.com` (browsers upload RMA attachments straight to S3/R2).
+4. The backend's `ALLOWED_ORIGINS` must include `https://support-charger.aeidth.com`
+   (RMA attachments are uploaded through the API). The file server's nginx should send
+   `Access-Control-Allow-Origin` for it too, so the "Download" button can fetch attachments.
    Add the `*.vercel.app` URL too if you want preview deployments to work against the API.
 
 ## Notes

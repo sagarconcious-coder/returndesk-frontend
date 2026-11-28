@@ -23,6 +23,33 @@ export const addressProblems = ({ address_line1, city, state, pincode }) => {
   return problems;
 };
 
+// lookupPincode("122001") → { state: "Haryana", city: "Gurgaon", areas: [...] }
+// Uses the free India Post API (no key). Returns null if the pincode isn't found;
+// throws if the API is unreachable — callers then just leave the fields manual.
+const pincodeCache = new Map();
+export const lookupPincode = async (pincode, { signal } = {}) => {
+  const pin = String(pincode ?? "").trim();
+  if (!isValidPincode(pin)) return null;
+  if (pincodeCache.has(pin)) return pincodeCache.get(pin);
+
+  const res = await fetch(`https://api.postalpincode.in/pincode/${pin}`, { signal });
+  if (!res.ok) throw new Error(`Pincode lookup failed (${res.status})`);
+  const [data] = await res.json();
+  const offices = data?.Status === "Success" ? data.PostOffice || [] : [];
+
+  // India Post still files Leh/Kargil under Jammu & Kashmir (Ladakh is a UT since 2019)
+  const district = offices[0]?.District;
+  const result = offices.length
+    ? {
+        state: /^(leh|kargil)$/i.test(String(district).trim()) ? "Ladakh" : offices[0].State,
+        city: district,
+        areas: [...new Set(offices.map((o) => o.Name).filter(Boolean))],
+      }
+    : null;
+  pincodeCache.set(pin, result);
+  return result;
+};
+
 // Spread onto <input> elements for built-in browser validation
 export const ADDRESS_INPUT_PROPS = {
   minLength: MIN_ADDRESS_LENGTH,

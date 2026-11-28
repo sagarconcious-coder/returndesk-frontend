@@ -7,15 +7,15 @@ import DashboardLayout from "../../../components/ui/DashboardLayout";
 import {
   getRmaById,
   cancelRma,
-  presignUpload,
-  uploadFileToS3,
+  uploadFile,
   addRmaAttachments,
 } from "../../../components/lib/api";
+import { compressImage } from "../../../components/lib/compressImage";
+import { isTooLarge, tooLargeMessage, UPLOAD_LIMITS_TEXT } from "../../../components/lib/uploadLimits";
 import { useDialog } from "../../../components/ui/DialogProvider";
 import styles from "./page.module.scss";
 
 const TABS = ["Details", "Status History", "Shipments", "Attachments"];
-const MAX_UPLOAD_SIZE = 10 * 1024 * 1024; // same 10 MB cap as RMA creation
 
 const REPAIR_STATUS_LABELS = {
   PENDING: "Pending",
@@ -46,10 +46,10 @@ function statusClass(status) {
   return map[status] || "";
 }
 
-// Attachments live on S3 (a different origin), so a plain <a download> is
+// Attachments live on the file server (a different origin), so a plain <a download> is
 // ignored by the browser — it just navigates/previews instead of saving.
 // Fetching as a blob and downloading that (same-origin) is what actually forces it.
-// If that fetch is blocked (bucket CORS) or fails, fall back to opening the file in a new tab.
+// If that fetch is blocked (file server CORS) or fails, fall back to opening the file in a new tab.
 const downloadAttachment = async (att) => {
   try {
     const res = await fetch(att.url);
@@ -85,15 +85,18 @@ export default function RmaDetailPage() {
   const [uploadSuccess, setUploadSuccess] = useState("");
   const [dragOver, setDragOver] = useState(false);
 
-  // Upload more files after the RMA was raised: presign → PUT to S3 → attach to the RMA.
+  // Upload more files after the RMA was raised: upload each to the API → attach to the RMA.
   // Called from the file picker and from drag & drop.
-  const uploadFiles = async (picked) => {
-    if (!picked.length || uploading) return;
+  const uploadFiles = async (files) => {
+    if (!files.length || uploading) return;
     setUploadError("");
     setUploadSuccess("");
 
-    const tooBig = picked.find((f) => f.size > MAX_UPLOAD_SIZE);
-    if (tooBig) return setUploadError(`${tooBig.name} is larger than 10 MB.`);
+    // Compress photos first so the size check runs on the smaller file
+    const picked = await Promise.all(files.map(compressImage));
+
+    const tooBig = picked.find(isTooLarge);
+    if (tooBig) return setUploadError(`${tooLargeMessage(tooBig)}.`);
     if (picked.length > rma.attachments_remaining) {
       return setUploadError(
         `You can add ${rma.attachments_remaining} more file${rma.attachments_remaining === 1 ? "" : "s"} to this RMA.`,
@@ -104,9 +107,8 @@ export default function RmaDetailPage() {
     try {
       const attachments = [];
       for (const file of picked) {
-        const presign = await presignUpload(file.name, file.type, file.size);
-        await uploadFileToS3(presign.data.upload_url, file);
-        attachments.push({ file_name: file.name, key: presign.data.key, kind: "file" });
+        const upload = await uploadFile(file);
+        attachments.push({ file_name: file.name, key: upload.data.key, kind: "file" });
       }
       await addRmaAttachments(rma.rma_number, attachments);
       const res = await getRmaById(id);
@@ -519,7 +521,7 @@ export default function RmaDetailPage() {
                         : "Click to choose files, or drag them here"}
                     </span>
                     <span className={styles.uploadMeta}>
-                      Images, PDF or video · max 10 MB each · {rma.attachments_remaining} more file
+                      {UPLOAD_LIMITS_TEXT} · {rma.attachments_remaining} more file
                       {rma.attachments_remaining === 1 ? "" : "s"} allowed
                     </span>
                   </button>

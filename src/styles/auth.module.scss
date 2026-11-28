@@ -315,6 +315,182 @@ $radius: 12px;
   }
 }
 
+// ── Wide card (dealer registration) ─────────────────────────────────────────
+// Same card, but roomier on desktop so the form can use two/three columns
+// instead of one long scrolling column.
+.cardWide {
+  @media (min-width: 480px) {
+    max-width: 520px;
+  }
+
+  @media (min-width: 768px) {
+    max-width: 760px;
+    padding: 2.25rem 2.75rem 2rem;
+  }
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+
+  & + & {
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border, #e2e8f0);
+  }
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+
+  .sectionNum {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: $primary;
+    background: rgba(37, 99, 235, 0.1);
+  }
+
+  .sectionTitle {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--text, #1e293b);
+  }
+
+  .sectionSub {
+    font-size: 0.78rem;
+    color: var(--text-light, #94a3b8);
+    margin-left: auto;
+    text-align: right;
+
+    @media (max-width: 639px) {
+      display: none;
+    }
+  }
+}
+
+// 1 column on phones → 2 (or 3) columns on wider screens
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.9rem;
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 1.1rem;
+  }
+}
+
+.grid3 {
+  @media (min-width: 768px) {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+}
+
+.full {
+  grid-column: 1 / -1;
+}
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.optional {
+  font-weight: 400;
+  color: var(--text-light, #94a3b8);
+}
+
+// "Auto-filled" pill next to City / State labels
+.autoTag {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #15803d;
+  background: #dcfce7;
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+  white-space: nowrap;
+}
+
+.fieldHint {
+  font-size: 0.75rem;
+  color: var(--text-light, #94a3b8);
+}
+
+.fieldError {
+  font-size: 0.75rem;
+  color: $error-color;
+}
+
+.fieldOk {
+  font-size: 0.75rem;
+  color: #15803d;
+}
+
+// Native <select> styled like .input, with our own chevron
+select.input {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  padding-right: 2.4rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.8rem center;
+  background-size: 16px;
+
+  &:invalid {
+    color: var(--text-light, #94a3b8);
+  }
+
+  option {
+    color: var(--text, #1e293b);
+  }
+}
+
+// Spinner / check shown inside the pincode input
+.inputWrap {
+  position: relative;
+
+  .input { padding-right: 2.4rem; }
+}
+
+.inputStatus {
+  position: absolute;
+  top: 50%;
+  right: 0.85rem;
+  transform: translateY(-50%);
+  display: flex;
+  pointer-events: none;
+
+  svg { width: 16px; height: 16px; }
+}
+
+.statusOk {
+  color: #16a34a;
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border, #e2e8f0);
+  border-top-color: $primary;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
 .divider {
   display: flex;
   align-items: center;
