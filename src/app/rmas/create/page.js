@@ -20,7 +20,9 @@ import usePincodeAutofill from "../../../components/hooks/usePincodeAutofill";
 const STEPS = ["Product Info", "Attachments", "Review & Submit"];
 
 const ISSUE_TYPES = [
-  "Not powering on",
+  "Not powering on (no LED is on)",
+  "Red LED is always on",
+  "Fan is not working",
   "Overheating",
   "Charging error",
   "Physical damage",
