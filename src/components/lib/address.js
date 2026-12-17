@@ -16,6 +16,9 @@ export const addressProblems = ({ address_line1, city, state, pincode }) => {
   const problems = [];
   if (String(address_line1 ?? "").trim().length < MIN_ADDRESS_LENGTH) {
     problems.push(`Address must be at least ${MIN_ADDRESS_LENGTH} characters`);
+  } else if (!/\d/.test(String(address_line1 ?? ""))) {
+    // Shiprocket rejects pickup addresses without a house/flat/road number
+    problems.push("Address must include a house/flat/shop/road number");
   }
   if (!String(city ?? "").trim()) problems.push("City is required");
   if (!String(state ?? "").trim()) problems.push("State is required");
@@ -53,7 +56,8 @@ export const lookupPincode = async (pincode, { signal } = {}) => {
 // Spread onto <input> elements for built-in browser validation
 export const ADDRESS_INPUT_PROPS = {
   minLength: MIN_ADDRESS_LENGTH,
-  title: `At least ${MIN_ADDRESS_LENGTH} characters: house/shop no., street, area`,
+  pattern: ".*[0-9].*", // must contain a number (house/flat/shop/road no.)
+  title: `At least ${MIN_ADDRESS_LENGTH} characters, including a house/shop no., plus street and area`,
 };
 export const PINCODE_INPUT_PROPS = {
   inputMode: "numeric",
