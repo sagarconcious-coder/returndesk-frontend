@@ -243,7 +243,9 @@ export const requestPickup = (rma_ids) =>
     body: JSON.stringify({ rma_ids }),
   });
 
-export const requestPickupForRma = (id) => requestPickup([id]);
+// replacement_serial: also send this new unit to the dealer with the pickup
+export const requestPickupForRma = (id, replacement_serial) =>
+  requestPickup([replacement_serial ? { rma_id: id, replacement_serial } : id]);
 
 export const retryPickupForShipment = (shipmentId) =>
   authRequest(`/admin/shipments/${shipmentId}/retry-pickup`, {

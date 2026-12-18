@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import DashboardLayout from "../../../components/ui/DashboardLayout";
 import ADMIN_NAV, { ADMIN_PAGE_TITLES } from "../../../components/ui/adminNav";
 import { useDialog } from "../../../components/ui/DialogProvider";
@@ -88,6 +89,24 @@ const formatDate = (value) =>
   value
     ? new Date(`${String(value).slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-IN", { timeZone: "UTC" })
     : "—";
+
+// "Replaced by …" / "Replacement for …" — the faulty unit ↔ replacement link from a replacement RMA
+function ReplacementLink({ product }) {
+  const link = product.replaced_by
+    ? { text: "Replaced by", ...product.replaced_by }
+    : product.replacement_for
+      ? { text: "Replacement for", ...product.replacement_for }
+      : null;
+  if (!link) return null;
+  return (
+    <div style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginTop: 2, fontFamily: "inherit" }}>
+      {link.text} <span className={styles.mono}>{link.serial_number}</span> ·{" "}
+      <Link href={`/admin/rmas/${link.rma_number}`} className={styles.rmaLink}>
+        {link.rma_number}
+      </Link>
+    </div>
+  );
+}
 
 function warrantyClass(status) {
   if (status === "Under Warranty") return styles.approved;
@@ -708,7 +727,10 @@ export default function AdminProductsPage() {
                 <tbody>
                   {products.map((p) => (
                     <tr key={p.id}>
-                      <td className={styles.mono}>{p.serial_number}</td>
+                      <td className={styles.mono}>
+                        {p.serial_number}
+                        <ReplacementLink product={p} />
+                      </td>
                       <td>{p.product_name}</td>
                       <td>
                         {p.invoice_number || "—"}
@@ -741,6 +763,7 @@ export default function AdminProductsPage() {
                         {p.warranty_status || "Awaiting GRN"}
                       </span>
                     </div>
+                    <ReplacementLink product={p} />
                     <div className={styles.rmaCardRow}>
                       <span className={styles.rmaCardLabel}>Product</span>
                       <span>{p.product_name}</span>

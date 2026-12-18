@@ -20,6 +20,13 @@ function statusClass(status) {
     "In Transit": styles.pickup,
     "Out for Delivery": styles.pickup,
     "In Aeidth": styles.pickup,
+    // replacement RMAs (a new unit sent with the pickup)
+    "Replacement Pending": styles.pickup,
+    "Replacement Dispatched": styles.pickup,
+    "Replacement Delivered – Awaiting Faulty Unit": styles.pickup,
+    "Faulty Unit Received – Replacement In Transit": styles.pickup,
+    "Replacement Failed Delivery": styles.rejected,
+    "Replacement Not Sent": styles.pendingApproval,
     "In Aeidth, Repair Pending": styles.pickup,
     "Failed Delivery": styles.rejected,
     Cancelled: styles.rejected,

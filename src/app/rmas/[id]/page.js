@@ -40,6 +40,13 @@ function statusClass(status) {
     "Picked Up": styles.pickup,
     "Out for Delivery": styles.inTransit,
     "In Aeidth": styles.pickup,
+    // replacement RMAs (a new unit sent with the pickup)
+    "Replacement Pending": styles.pickup,
+    "Replacement Dispatched": styles.inTransit,
+    "Replacement Delivered – Awaiting Faulty Unit": styles.pickup,
+    "Faulty Unit Received – Replacement In Transit": styles.inTransit,
+    "Replacement Failed Delivery": styles.rejected,
+    "Replacement Not Sent": styles.pendingApproval,
     "Failed Delivery": styles.rejected,
     Cancelled: styles.rejected,
   };
@@ -68,6 +75,13 @@ const downloadAttachment = async (att) => {
     window.open(att.url, "_blank", "noopener,noreferrer");
   }
 };
+
+
+// What a parcel is, from the dealer's side
+const parcelLabel = (shipment, isReplacement) =>
+  shipment.direction === "INBOUND"
+    ? isReplacement ? "Your faulty unit (pickup)" : "Pickup"
+    : isReplacement ? "Your replacement" : "Return";
 
 export default function RmaDetailPage() {
   const { id } = useParams();
@@ -266,6 +280,10 @@ export default function RmaDetailPage() {
                     ["Serial Number", rma.serial_number],
                     ["Warranty Status", rma.warranty_status],
                     ["Warranty Expiry", rma.warranty_expiry || "—"],
+                    // a new unit was sent in place of this one (same warranty end date)
+                    ...(rma.resolution_type === "REPLACEMENT"
+                      ? [["Replacement Unit", rma.replacement_serial || "Being arranged"]]
+                      : []),
                   ].map(([label, value]) => (
                     <div key={label} className={styles.detailRow}>
                       <span className={styles.label}>{label}</span>
@@ -380,6 +398,7 @@ export default function RmaDetailPage() {
                   <thead>
                     <tr>
                       <th>Shipment No.</th>
+                      <th>Item</th>
                       <th>Courier</th>
                       <th>Tracking</th>
                       <th>Status</th>
@@ -391,6 +410,12 @@ export default function RmaDetailPage() {
                     {rma.shipments.map((s) => (
                       <tr key={s.shipment_number}>
                         <td>{s.shipment_number}</td>
+                        <td>
+                          <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                            {parcelLabel(s, rma.resolution_type === "REPLACEMENT")}
+                          </div>
+                          <div style={{ fontFamily: "monospace", fontSize: "0.78rem" }}>{s.item_serial || "—"}</div>
+                        </td>
                         <td>{s.courier}</td>
                         <td
                           style={{
@@ -428,6 +453,12 @@ export default function RmaDetailPage() {
                     <div key={s.shipment_number} className={styles.recordCard}>
                       <div className={styles.recordCardTitle}>
                         {s.shipment_number}
+                      </div>
+                      <div className={styles.recordCardRow}>
+                        <span className={styles.label}>{parcelLabel(s, rma.resolution_type === "REPLACEMENT")}</span>
+                        <span className={styles.value} style={{ fontFamily: "monospace", fontSize: "0.78rem" }}>
+                          {s.item_serial || "—"}
+                        </span>
                       </div>
                       <div className={styles.recordCardRow}>
                         <span className={styles.label}>Courier</span>

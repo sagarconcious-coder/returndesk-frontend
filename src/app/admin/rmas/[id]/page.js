@@ -43,11 +43,24 @@ function statusClass(status) {
     "Picked Up": styles.pickup,
     "Out for Delivery": styles.inTransit,
     "In Aeidth": styles.pickup,
+    // replacement RMAs (a new unit sent with the pickup)
+    "Replacement Pending": styles.pickup,
+    "Replacement Dispatched": styles.inTransit,
+    "Replacement Delivered – Awaiting Faulty Unit": styles.pickup,
+    "Faulty Unit Received – Replacement In Transit": styles.inTransit,
+    "Replacement Failed Delivery": styles.rejected,
+    "Replacement Not Sent": styles.pendingApproval,
     "Failed Delivery": styles.rejected,
     Cancelled: styles.rejected,
   };
   return map[status] || "";
 }
+
+// What a parcel is, for the Shipments tab
+const parcelLabel = (shipment, isReplacement) =>
+  shipment.direction === "INBOUND"
+    ? isReplacement ? "Faulty unit (pickup)" : "Pickup"
+    : isReplacement ? "Replacement" : "Return";
 
 export default function AdminRmaDetailPage() {
   const { id } = useParams();
@@ -144,20 +157,41 @@ export default function AdminRmaDetailPage() {
     }
   };
 
-  const handleRequestPickup = async () => {
+  // withReplacement: also send a new unit to the dealer now (asks for its serial)
+  const handleRequestPickup = async (withReplacement = false) => {
+    let replacementSerial;
+    if (withReplacement) {
+      replacementSerial = await prompt({
+        title: "Pickup + send replacement",
+        label: `Serial number of the new charger replacing ${rma.serial_number}`,
+        placeholder: "e.g. CC5825BAGIB0100245",
+        required: true,
+        confirmLabel: "Request Pickup & Send",
+      });
+      if (replacementSerial === null) return;
+    }
     setActing(true);
     setActionError("");
     setActionMessage("");
     try {
-      const res = await requestPickupForRma(rma.id || id);
+      const res = await requestPickupForRma(rma.id || id, replacementSerial?.trim());
       const shipment = res?.data?.shipments?.[0];
+      const replacement = res?.data?.replacementShipments?.[0];
       // NOT_SHIPPED = the courier booking (order → AWB → pickup) didn't complete
-      if (shipment && shipment.status === "NOT_SHIPPED") {
+      const failures = [
+        shipment?.status === "NOT_SHIPPED" && `pickup: ${shipment.pickup_error || "not scheduled"}`,
+        replacement?.status === "NOT_SHIPPED" && `replacement: ${replacement.pickup_error || "not scheduled"}`,
+      ].filter(Boolean);
+      if (failures.length) {
         setActionError(
-          `Pickup request created, but courier booking failed: ${shipment.pickup_error || "pickup not scheduled"}. Use Retry Pickup in the Shipments tab.`,
+          `${replacement ? "Pickup and replacement" : "Pickup request"} created, but courier booking failed — ${failures.join("; ")}. Use Retry in the Shipments tab.`,
         );
       } else {
-        setActionMessage("Pickup requested and scheduled with the courier.");
+        setActionMessage(
+          replacement
+            ? `Pickup requested and replacement ${replacement.item_serial} sent — both booked with the courier.`
+            : "Pickup requested and scheduled with the courier.",
+        );
       }
       load();
     } catch (err) {
@@ -297,6 +331,40 @@ export default function AdminRmaDetailPage() {
     }
   };
 
+  // Replacement RMA whose replacement shipment was cancelled: send a unit again — the same
+  // one (e.g. returned to sender) or a new serial, registered with the faulty unit's warranty
+  const handleSendReplacement = async () => {
+    const serial = await prompt({
+      title: "Send replacement",
+      label: `Serial number of the charger to send for ${rma.serial_number}`,
+      placeholder: "New unit, or the one that came back",
+      required: true,
+      confirmLabel: "Send",
+    });
+    if (serial === null) return;
+    setActing(true);
+    setActionError("");
+    setActionMessage("");
+    try {
+      const res = await createAdminShipment(rma.id || id, "OUTBOUND", {
+        return_address_same_as_pickup: true,
+        replacement_serial: serial.trim(),
+      });
+      if (res?.data?.status === "NOT_SHIPPED") {
+        setActionError(
+          `Replacement shipment created, but courier booking failed: ${res.data.pickup_error || "not scheduled"}. Use Retry Shipment in the Shipments tab.`,
+        );
+      } else {
+        setActionMessage(`Replacement ${serial.trim()} sent — booked with the courier.`);
+      }
+      load();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setActing(false);
+    }
+  };
+
   const handleCancelPickup = async (shipmentId) => {
     const ok = await confirm({
       title: "Cancel pickup?",
@@ -356,6 +424,12 @@ export default function AdminRmaDetailPage() {
       ) : !rma ? null : (
         (() => {
           const TABS = rma.repair ? [BASE_TABS[0], "Repair", ...BASE_TABS.slice(1)] : BASE_TABS;
+          // Replacement RMAs: the label follows the two parcels, so repairing the returned
+          // faulty unit (optional, e.g. to refurbish it) is driven by the repair record itself
+          const isReplacement = rma.resolution_type === "REPLACEMENT";
+          const repairPending =
+            rma.status === "In Aeidth, Repair Pending" || (isReplacement && rma.repair?.status === "PENDING");
+          const underRepair = rma.status === "Under Repair" || (isReplacement && rma.repair?.status === "IN_PROGRESS");
           return (
             <div className={styles.page}>
               <div className={styles.topRow}>
@@ -462,19 +536,57 @@ export default function AdminRmaDetailPage() {
                     </button>
                   </div>
                 )}
-                {rma.status === "Approved" && (
+                {rma.faulty_pickup_cancelled && (
+                  <div
+                    style={{
+                      width: "100%",
+                      padding: "0.6rem 0.85rem",
+                      borderRadius: "8px",
+                      background: "rgba(217, 119, 6, 0.1)",
+                      border: "1px solid #d97706",
+                      color: "#d97706",
+                      fontSize: "0.85rem",
+                    }}
+                  >
+                    The faulty unit&apos;s pickup was cancelled, but replacement {rma.replacement_serial} was still sent.
+                    Request the pickup again, or follow up with the dealer.
+                  </div>
+                )}
+                {(rma.status === "Approved" || rma.faulty_pickup_cancelled) && (
                   <div style={{ display: "flex", gap: "0.5rem" }}>
                     <button
                       className={styles.linkBtn}
                       style={{ border: "1px solid var(--border)" }}
                       disabled={acting}
-                      onClick={handleRequestPickup}
+                      onClick={() => handleRequestPickup(false)}
                     >
                       Request Pickup
                     </button>
+                    {!isReplacement && (
+                      <button
+                        className={styles.linkBtn}
+                        style={{ border: "1px solid var(--border)" }}
+                        disabled={acting}
+                        onClick={() => handleRequestPickup(true)}
+                      >
+                        Pickup + Send Replacement
+                      </button>
+                    )}
                   </div>
                 )}
-                {rma.status === "In Aeidth, Repair Pending" && (
+                {rma.status === "Replacement Not Sent" && (
+                  <div style={{ display: "flex", gap: "0.5rem" }}>
+                    <button
+                      className={styles.linkBtn}
+                      style={{ border: "1px solid var(--border)" }}
+                      disabled={acting}
+                      onClick={handleSendReplacement}
+                    >
+                      Send Replacement
+                    </button>
+                  </div>
+                )}
+                {repairPending && (
                   <div style={{ display: "flex", gap: "0.5rem" }}>
                     <button
                       className={styles.linkBtn}
@@ -486,7 +598,7 @@ export default function AdminRmaDetailPage() {
                     </button>
                   </div>
                 )}
-                {rma.status === "Under Repair" && (
+                {underRepair && (
                   <div style={{ display: "flex", gap: "0.5rem" }}>
                     <button
                       className={styles.linkBtn}
@@ -713,6 +825,10 @@ export default function AdminRmaDetailPage() {
                           ["Product", rma.product],
                           ["Serial Number", rma.serial_number],
                           ["Warranty Status", rma.warranty_status],
+                          ["Resolution", isReplacement ? "Replacement" : "Repair"],
+                          ...(isReplacement
+                            ? [["Replacement Unit", `${rma.serial_number} → ${rma.replacement_serial || "not sent"}`]]
+                            : []),
                         ].map(([label, value]) => (
                           <div key={label} className={styles.detailRow}>
                             <span className={styles.label}>{label}</span>
@@ -780,6 +896,7 @@ export default function AdminRmaDetailPage() {
                         <thead>
                           <tr>
                             <th>Shipment No.</th>
+                            <th>Item</th>
                             <th>Courier</th>
                             <th>Tracking</th>
                             <th>Status</th>
@@ -791,6 +908,10 @@ export default function AdminRmaDetailPage() {
                           {rma.shipments.map((s) => (
                             <tr key={s.shipment_number}>
                               <td>{s.shipment_number}</td>
+                              <td>
+                                <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{parcelLabel(s, isReplacement)}</div>
+                                <div style={{ fontFamily: "monospace", fontSize: "0.78rem" }}>{s.item_serial || "—"}</div>
+                              </td>
                               <td>{s.courier}</td>
                               <td
                                 style={{
@@ -855,6 +976,12 @@ export default function AdminRmaDetailPage() {
                         {rma.shipments.map((s) => (
                           <div key={s.shipment_number} className={styles.recordCard}>
                             <div className={styles.recordCardTitle}>{s.shipment_number}</div>
+                            <div className={styles.recordCardRow}>
+                              <span className={styles.label}>{parcelLabel(s, isReplacement)}</span>
+                              <span className={styles.value} style={{ fontFamily: "monospace", fontSize: "0.78rem" }}>
+                                {s.item_serial || "—"}
+                              </span>
+                            </div>
                             <div className={styles.recordCardRow}>
                               <span className={styles.label}>Courier</span>
                               <span className={styles.value}>{s.courier}</span>
@@ -951,7 +1078,7 @@ export default function AdminRmaDetailPage() {
                           color: "inherit",
                         }}
                         value={repairForm.diagnosis}
-                        disabled={rma.status !== "Under Repair" || acting}
+                        disabled={!underRepair || acting}
                         onChange={(e) =>
                           setRepairForm({
                             ...repairForm,
@@ -975,7 +1102,7 @@ export default function AdminRmaDetailPage() {
                           color: "inherit",
                         }}
                         value={repairForm.parts_used}
-                        disabled={rma.status !== "Under Repair" || acting}
+                        disabled={!underRepair || acting}
                         onChange={(e) =>
                           setRepairForm({
                             ...repairForm,
@@ -999,7 +1126,7 @@ export default function AdminRmaDetailPage() {
                           color: "inherit",
                         }}
                         value={repairForm.repair_notes}
-                        disabled={rma.status !== "Under Repair" || acting}
+                        disabled={!underRepair || acting}
                         onChange={(e) =>
                           setRepairForm({
                             ...repairForm,
@@ -1008,7 +1135,7 @@ export default function AdminRmaDetailPage() {
                         }
                       />
                     </div>
-                    {rma.status === "Under Repair" && (
+                    {underRepair && (
                       <div
                         style={{
                           display: "flex",
