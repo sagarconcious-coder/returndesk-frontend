@@ -13,7 +13,13 @@ import {
 import { compressImage } from "../../../components/lib/compressImage";
 import { isTooLarge, tooLargeMessage, UPLOAD_LIMITS_TEXT } from "../../../components/lib/uploadLimits";
 import styles from "./page.module.scss";
-import { ADDRESS_INPUT_PROPS, PINCODE_INPUT_PROPS, addressProblems } from "../../../components/lib/address";
+import {
+  ADDRESS_INPUT_PROPS,
+  PINCODE_INPUT_PROPS,
+  MOBILE_INPUT_PROPS,
+  addressProblems,
+  normalizeIndianMobile,
+} from "../../../components/lib/address";
 import { StateSelect, CityOptions, PincodeHint } from "../../../components/ui/AddressFields";
 import usePincodeAutofill from "../../../components/hooks/usePincodeAutofill";
 
@@ -29,6 +35,18 @@ const ISSUE_TYPES = [
   "Display issue",
   "Communication fault",
   "Other",
+];
+
+// A different pickup address (e.g. another shop's) needs that place's contact mobile —
+// the courier calls it for the pickup instead of the dealer
+const pickupProblems = (form) => [
+  ...addressProblems({
+    address_line1: form.pickup_address_line1,
+    city: form.pickup_city,
+    state: form.pickup_state,
+    pincode: form.pickup_pincode,
+  }),
+  ...(normalizeIndianMobile(form.pickup_phone) ? [] : ["Contact mobile must be a valid 10-digit number"]),
 ];
 
 function formatBytes(bytes) {
@@ -111,6 +129,7 @@ export default function CreateRmaPage() {
     pickup_city: "",
     pickup_state: "",
     pickup_pincode: "",
+    pickup_phone: "",
   });
   const [files, setFiles] = useState([]);
   const [profileAddress, setProfileAddress] = useState(null);
@@ -339,6 +358,7 @@ export default function CreateRmaPage() {
       pickup_city: "",
       pickup_state: "",
       pickup_pincode: "",
+      pickup_phone: "",
     });
     setFiles([]);
     setAgreed(false);
@@ -348,14 +368,7 @@ export default function CreateRmaPage() {
 
   const canNext = () => {
     if (step === 0) {
-      const pickupAddressOk =
-        form.pickup_same_as_profile ||
-        addressProblems({
-          address_line1: form.pickup_address_line1,
-          city: form.pickup_city,
-          state: form.pickup_state,
-          pincode: form.pickup_pincode,
-        }).length === 0;
+      const pickupAddressOk = form.pickup_same_as_profile || pickupProblems(form).length === 0;
       const warrantyOk = verified?.warranty_status === "Under Warranty";
       if (verified?.has_open_rma) return false; // one open RMA per unit
       return warrantyOk && form.product_serial && form.issue_type && form.issue_description && pickupAddressOk;
@@ -665,17 +678,25 @@ export default function CreateRmaPage() {
                         onChange={set("pickup_state")}
                       />
                     </div>
+                    <div className={styles.field}>
+                      <label>
+                        Contact Mobile <span className={styles.req}>*</span>
+                      </label>
+                      <input
+                        className={styles.input}
+                        type="tel"
+                        placeholder="Mobile of the person at this address"
+                        value={form.pickup_phone}
+                        {...MOBILE_INPUT_PROPS}
+                        onChange={set("pickup_phone")}
+                      />
+                    </div>
                   </div>
                 )}
                 {!form.pickup_same_as_profile &&
-                  (form.pickup_address_line1 || form.pickup_pincode) &&
+                  (form.pickup_address_line1 || form.pickup_pincode || form.pickup_phone) &&
                   (() => {
-                    const problems = addressProblems({
-                      address_line1: form.pickup_address_line1,
-                      city: form.pickup_city,
-                      state: form.pickup_state,
-                      pincode: form.pickup_pincode,
-                    });
+                    const problems = pickupProblems(form);
                     return problems.length ? (
                       <div className={styles.issueWarning} style={{ marginTop: "0.5rem" }}>
                         {problems.join(" · ")}
@@ -861,6 +882,11 @@ export default function CreateRmaPage() {
                         : `${form.pickup_address_line1}, ${form.pickup_city}, ${form.pickup_state} ${form.pickup_pincode}`}
                     </span>
                   </div>
+                  {!form.pickup_same_as_profile && (
+                    <div className={styles.reviewRow}>
+                      <span className={styles.value}>Contact mobile: {form.pickup_phone}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
