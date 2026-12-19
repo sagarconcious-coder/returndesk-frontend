@@ -18,6 +18,7 @@ import {
   completeAdminRepair,
   markAdminRepairUnrepairable,
   createAdminShipment,
+  recordManualReplacement,
 } from "../../../../components/lib/api";
 import styles from "../../../rmas/[id]/page.module.scss";
 import { ADDRESS_INPUT_PROPS, PINCODE_INPUT_PROPS, addressProblems } from "../../../../components/lib/address";
@@ -331,6 +332,40 @@ export default function AdminRmaDetailPage() {
     }
   };
 
+  // A replacement already sent outside the system (handed over, or dispatched without a
+  // booking here): record its serial so it's tracked like any other replacement
+  const handleRecordManualReplacement = async () => {
+    const serial = await prompt({
+      title: "Record replacement sent",
+      label: `Serial number of the charger already sent in place of ${rma.serial_number}`,
+      placeholder: "e.g. CC5825BAGIB0100245",
+      required: true,
+      confirmLabel: "Continue",
+    });
+    if (serial === null) return;
+    const replacementSerial = serial.trim();
+    const ok = await confirm({
+      title: `Record ${replacementSerial} as the replacement?`,
+      message:
+        `${replacementSerial} will be registered with ${rma.serial_number}'s warranty, and ${rma.serial_number} ` +
+        "can no longer get new RMAs. This can't be undone from here.",
+      confirmLabel: "Record Replacement",
+    });
+    if (!ok) return;
+    setActing(true);
+    setActionError("");
+    setActionMessage("");
+    try {
+      await recordManualReplacement(rma.id || id, replacementSerial);
+      setActionMessage(`Replacement ${replacementSerial} recorded for ${rma.serial_number}.`);
+      load();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setActing(false);
+    }
+  };
+
   // Replacement RMA whose replacement shipment was cancelled: send a unit again — the same
   // one (e.g. returned to sender) or a new serial, registered with the faulty unit's warranty
   const handleSendReplacement = async () => {
@@ -430,6 +465,11 @@ export default function AdminRmaDetailPage() {
           const repairPending =
             rma.status === "In Aeidth, Repair Pending" || (isReplacement && rma.repair?.status === "PENDING");
           const underRepair = rma.status === "Under Repair" || (isReplacement && rma.repair?.status === "IN_PROGRESS");
+          // A replacement sent outside the system can be recorded while the RMA is open and
+          // nothing is on its way back to the dealer yet (mirrors recordManualReplacement)
+          const canRecordReplacement =
+            !["Pending Approval", "Rejected", "Cancelled", "Completed"].includes(rma.status) &&
+            !(rma.shipments || []).some((s) => s.direction === "OUTBOUND" && s.raw_status !== "CANCELLED");
           return (
             <div className={styles.page}>
               <div className={styles.topRow}>
@@ -583,6 +623,18 @@ export default function AdminRmaDetailPage() {
                       onClick={handleSendReplacement}
                     >
                       Send Replacement
+                    </button>
+                  </div>
+                )}
+                {canRecordReplacement && (
+                  <div style={{ display: "flex", gap: "0.5rem" }}>
+                    <button
+                      className={styles.linkBtn}
+                      style={{ border: "1px solid var(--border)" }}
+                      disabled={acting}
+                      onClick={handleRecordManualReplacement}
+                    >
+                      Record Replacement Sent
                     </button>
                   </div>
                 )}

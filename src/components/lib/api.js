@@ -325,6 +325,13 @@ export const createAdminShipment = (rma_id, direction, returnAddress = {}) =>
     body: JSON.stringify({ direction, ...returnAddress }),
   });
 
+// A replacement charger already sent outside the system — recorded as a delivered parcel
+export const recordManualReplacement = (rma_id, replacement_serial) =>
+  authRequest(`/admin/shipments/${rma_id}/manual-replacement`, {
+    method: "POST",
+    body: JSON.stringify({ replacement_serial }),
+  });
+
 export const getAdminShipments = (status = "", direction = "") => {
   const params = new URLSearchParams();
   if (status) params.set("status", status);
