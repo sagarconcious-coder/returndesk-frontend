@@ -170,6 +170,7 @@ export default function AdminRmasPage() {
                     <th>RMA No.</th>
                     <th>Product</th>
                     <th>Serial Number</th>
+                    <th>Contact Mobile</th>
                     <th>Status</th>
                     <th>Created On</th>
                     <th>Action</th>
@@ -185,6 +186,7 @@ export default function AdminRmasPage() {
                       </td>
                       <td>{r.product}</td>
                       <td className={styles.mono}>{r.serial_number}</td>
+                      <td className={styles.mono}>{r.contact_mobile || "—"}</td>
                       <td>
                         <span className={`${styles.badge} ${statusClass(r.status)}`}>
                           {r.status}
@@ -272,6 +274,10 @@ export default function AdminRmasPage() {
                     <div className={styles.rmaCardRow}>
                       <span className={styles.rmaCardLabel}>Serial No.</span>
                       <span className={styles.mono}>{r.serial_number}</span>
+                    </div>
+                    <div className={styles.rmaCardRow}>
+                      <span className={styles.rmaCardLabel}>Contact Mobile</span>
+                      <span className={styles.mono}>{r.contact_mobile || "—"}</span>
                     </div>
                     <div className={styles.rmaCardRow}>
                       <span className={styles.rmaCardLabel}>Created On</span>
