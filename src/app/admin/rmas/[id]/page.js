@@ -849,6 +849,32 @@ export default function AdminRmaDetailPage() {
                         ))}
                       </div>
                     </div>
+                    {/* Where the courier collects the charger — the dealer's profile address, or the
+                        different address (and its contact mobile) the dealer entered on the RMA */}
+                    {rma.pickup_address && (
+                      <div className={styles.detailSection} style={{ marginTop: "1rem" }}>
+                        <h4>Pickup Address</h4>
+                        {[
+                          [
+                            "Address",
+                            [
+                              rma.pickup_address.address_line1,
+                              rma.pickup_address.city,
+                              [rma.pickup_address.state, rma.pickup_address.pincode].filter(Boolean).join(" – "),
+                            ]
+                              .filter(Boolean)
+                              .join(", ") || "—",
+                          ],
+                          ["Contact Mobile", rma.pickup_address.phone || "—"],
+                          ["Dealer", rma.pickup_address.name || "—"],
+                        ].map(([label, value]) => (
+                          <div key={label} className={styles.detailRow}>
+                            <span className={styles.label}>{label}</span>
+                            <span className={styles.value}>{value}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     <div className={styles.metaRow}>
                       <span>
                         Created On: <strong>{rma.created_at}</strong>
