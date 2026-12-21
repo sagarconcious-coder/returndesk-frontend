@@ -11,6 +11,7 @@ import {
   approveAdminRma,
   rejectAdminRma,
   retryPickupForShipment,
+  recordManualReplacement,
 } from "../../../components/lib/api";
 import styles from "../../dashboard/page.module.scss";
 
@@ -98,8 +99,15 @@ function statusClass(status) {
   return map[status] || styles.pending;
 }
 
+// A replacement sent outside the system can be recorded while the RMA is open and no
+// replacement is on record yet ("Replacement Not Sent" = its shipment was cancelled).
+// The server has the final say (e.g. a repaired unit already shipped back is refused).
+const canRecordReplacement = (r) =>
+  r.status === "Replacement Not Sent" ||
+  (!r.replacement_serial && !["Pending Approval", "Rejected", "Cancelled", "Completed"].includes(r.status));
+
 export default function AdminDashboardPage() {
-  const { prompt } = useDialog();
+  const { prompt, confirm } = useDialog();
   const [stats, setStats] = useState(null);
   const [recentRmas, setRecentRmas] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -107,6 +115,7 @@ export default function AdminDashboardPage() {
   const [error, setError] = useState("");
   // Errors from actions (approve, reject, cancel…) — shown as a banner so the list stays visible
   const [actionError, setActionError] = useState("");
+  const [actionMessage, setActionMessage] = useState("");
   const [actingId, setActingId] = useState(null);
 
   const loadStats = () => {
@@ -166,6 +175,40 @@ export default function AdminDashboardPage() {
   };
 
 
+  // Same flow as "Record Replacement Sent" on the RMA page: serial, then a confirm
+  const handleRecordReplacement = async (r) => {
+    const serial = await prompt({
+      title: `Record replacement for ${r.rma_number}`,
+      label: `Serial number of the charger already sent in place of ${r.serial_number}`,
+      placeholder: "e.g. CC5825BAGIB0100245",
+      required: true,
+      confirmLabel: "Continue",
+    });
+    if (serial === null) return;
+    const replacementSerial = serial.trim();
+    const ok = await confirm({
+      title: `Record ${replacementSerial} as the replacement?`,
+      message:
+        `${replacementSerial} will be registered with ${r.serial_number}'s warranty, and ${r.serial_number} ` +
+        "can no longer get new RMAs. This can't be undone from here.",
+      confirmLabel: "Record Replacement",
+    });
+    if (!ok) return;
+    setActingId(r.id);
+    setActionError("");
+    setActionMessage("");
+    try {
+      await recordManualReplacement(r.id, replacementSerial);
+      setActionMessage(`${r.rma_number}: replacement ${replacementSerial} recorded for ${r.serial_number}.`);
+      loadRecentRmas();
+      loadStats();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setActingId(null);
+    }
+  };
+
   const handleRetryPickup = async (id, shipmentId) => {
     setActingId(id);
     try {
@@ -203,6 +246,17 @@ export default function AdminDashboardPage() {
           >
             <span>{actionError}</span>
             <button type="button" className={styles.linkBtn} onClick={() => setActionError("")}>
+              Dismiss
+            </button>
+          </div>
+        )}
+        {actionMessage && (
+          <div
+            role="status"
+            style={{ color: "var(--success, #16a34a)", margin: "0 0 0.75rem", display: "flex", gap: "0.75rem" }}
+          >
+            <span>{actionMessage}</span>
+            <button type="button" className={styles.linkBtn} onClick={() => setActionMessage("")}>
               Dismiss
             </button>
           </div>
@@ -334,6 +388,17 @@ export default function AdminDashboardPage() {
                               }
                             >
                               Retry Pickup
+                            </button>
+                          )}
+                          {canRecordReplacement(r) && (
+                            <button
+                              className={styles.viewBtn}
+                              style={{ border: "1px solid var(--border)" }}
+                              disabled={actingId === r.id}
+                              title="A replacement charger was already sent outside the system — record its serial"
+                              onClick={() => handleRecordReplacement(r)}
+                            >
+                              Record Replacement
                             </button>
                           )}
                         </div>
