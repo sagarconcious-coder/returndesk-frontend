@@ -13,6 +13,7 @@ import {
   deleteAdminProduct,
 } from "../../../components/lib/api";
 import styles from "../../rmas/page.module.scss";
+import { headerToField } from "../../../components/lib/productImport";
 
 const PAGE_SIZE = 50;
 const MAX_BULK = 500;
@@ -42,41 +43,6 @@ const FIELDS = [
 ];
 
 const EMPTY_FORM = Object.fromEntries(FIELDS.map((f) => [f, f === "warranty_months" ? "36" : ""]));
-
-// CSV header aliases → API field names
-const HEADER_ALIASES = {
-  serial: "serial_number",
-  serial_no: "serial_number",
-  serial_number: "serial_number",
-  sn: "serial_number",
-  product: "product_name",
-  product_name: "product_name",
-  model: "product_name",
-  warranty: "warranty_months",
-  warranty_months: "warranty_months",
-  invoice: "invoice_number",
-  invoice_no: "invoice_number",
-  invoice_number: "invoice_number",
-  invoice_date: "invoice_date",
-  invoice_location: "invoice_location",
-  grn_date: "grn_date",
-  grn_location: "grn_location",
-  dispatch_mode: "dispatch_mode",
-  courier: "courier_name",
-  courier_name: "courier_name",
-  tracking: "tracking_number",
-  tracking_no: "tracking_number",
-  tracking_number: "tracking_number",
-  weight: "weight_kg",
-  weight_kg: "weight_kg",
-  length: "length_cm",
-  length_cm: "length_cm",
-  breadth: "breadth_cm",
-  breadth_cm: "breadth_cm",
-  width: "breadth_cm",
-  height: "height_cm",
-  height_cm: "height_cm",
-};
 
 const CSV_TEMPLATE =
   "serial_number,product_name,warranty_months,invoice_number,invoice_date,invoice_location,grn_date,grn_location,dispatch_mode,courier_name,tracking_number,weight_kg,length_cm,breadth_cm,height_cm\n" +
@@ -150,7 +116,7 @@ function parseCsv(text) {
 function csvToProducts(text) {
   const rows = parseCsv(text.replace(/^﻿/, "")); // strip Excel's BOM
   if (rows.length < 2) throw new Error("The CSV needs a header row and at least one product row.");
-  const headers = rows[0].map((h) => HEADER_ALIASES[h.trim().toLowerCase().replace(/[\s.-]+/g, "_")] || null);
+  const headers = rows[0].map(headerToField); // column names shared with the Excel import
   if (!headers.includes("serial_number")) throw new Error("The CSV must have a serial_number column.");
   return rows.slice(1).map((r) => {
     const product = {};
@@ -683,6 +649,9 @@ export default function AdminProductsPage() {
             <button className={styles.btnPrimary} onClick={() => togglePanel("bulk")}>
               {panel === "bulk" ? "Close" : "Bulk Import"}
             </button>
+            <Link href="/admin/products/import" className={styles.btnPrimary}>
+              Import from Excel
+            </Link>
           </div>
         </div>
 
