@@ -900,11 +900,11 @@ export default function AdminRmaDetailPage() {
                           </div>
                         ))}
                       </div>
-                    </div>
                     {/* Where the courier collects the charger — the dealer's profile address, or the
-                        different address (and its contact mobile) the dealer entered on the RMA */}
+                        different address (and its contact mobile) the dealer entered on the RMA.
+                        Inside the grid, so it gets the same padding as the sections above. */}
                     {rma.pickup_address && (
-                      <div className={styles.detailSection} style={{ marginTop: "1rem" }}>
+                      <div className={styles.detailSection}>
                         <h4>Pickup Address</h4>
                         {[
                           [
@@ -927,6 +927,7 @@ export default function AdminRmaDetailPage() {
                         ))}
                       </div>
                     )}
+                    </div>
                     <div className={styles.metaRow}>
                       <span>
                         Created On: <strong>{rma.created_at}</strong>
