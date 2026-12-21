@@ -329,19 +329,20 @@ export default function RmaDetailPage() {
                   ))}
                 </div>
               )}
-              </div>
+              {/* also inside the grid, for the card's padding */}
               {rma.cancellation_reason && (
-                <div className={styles.detailSection} style={{ marginTop: "1rem" }}>
+                <div className={styles.detailSection}>
                   <h4>Cancellation Reason</h4>
                   <p style={{ fontSize: "0.875rem", lineHeight: 1.5 }}>{rma.cancellation_reason}</p>
                 </div>
               )}
               {rma.rejection_reason && (
-                <div className={styles.detailSection} style={{ marginTop: "1rem" }}>
+                <div className={styles.detailSection}>
                   <h4>Rejection Reason</h4>
                   <p style={{ fontSize: "0.875rem", lineHeight: 1.5 }}>{rma.rejection_reason}</p>
                 </div>
               )}
+              </div>
               <div className={styles.metaRow}>
                 <span>
                   Created On: <strong>{rma.created_at}</strong>
