@@ -227,6 +227,8 @@ export const getAdminRmas = (status = "", dealer_id, { limit } = {}) => {
 };
 
 export const getAdminRmaById = (id) => authRequest(`/admin/rmas/${id}`);
+// Admin raises an RMA on a dealer's behalf — the API approves it straight away
+export const createAdminRma = (data) => authRequest("/admin/rmas", { method: "POST", body: JSON.stringify(data) });
 export const approveAdminRma = (id) => authRequest(`/admin/rmas/${id}/approve`, { method: "PUT" });
 export const rejectAdminRma = (id, reason) =>
   authRequest(`/admin/rmas/${id}/reject`, {

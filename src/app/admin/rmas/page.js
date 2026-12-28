@@ -128,6 +128,9 @@ export default function AdminRmasPage() {
       <div className={styles.page}>
         <div className={styles.header}>
           <h2>RMAs</h2>
+          <Link href="/admin/rmas/create" className={styles.btnPrimary}>
+            + New RMA for Dealer
+          </Link>
         </div>
 
         <div className={styles.tabsWrap}>

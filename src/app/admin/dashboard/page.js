@@ -307,7 +307,10 @@ export default function AdminDashboardPage() {
         <div className={styles.card}>
           <div className={styles.cardHeader}>
             <h3>Recent RMAs</h3>
-            <Link href="/admin/rmas">View All</Link>
+            <div style={{ display: "flex", gap: "1rem" }}>
+              <Link href="/admin/rmas/create">+ New RMA</Link>
+              <Link href="/admin/rmas">View All</Link>
+            </div>
           </div>
           {recentLoading ? (
             <div className={styles.empty}>Loading…</div>

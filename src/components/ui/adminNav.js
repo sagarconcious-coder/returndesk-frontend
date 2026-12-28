@@ -202,6 +202,7 @@ export const ADMIN_PAGE_TITLES = {
   "/admin/dashboard": "Dashboard",
   "/admin/dealers": "Dealers",
   "/admin/rmas": "RMAs",
+  "/admin/rmas/create": "New RMA",
   "/admin/products": "Products",
   "/admin/products/import": "Import Chargers",
   "/admin/repairs": "Repairs",
