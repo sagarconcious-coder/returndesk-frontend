@@ -60,7 +60,9 @@ const NEXT_STATUSES = {
   NOT_SHIPPED: ["SCHEDULED", "CANCELLED"],
   SCHEDULED: ["PICKED_UP", "CANCELLED"],
   PICKED_UP: ["IN_TRANSIT"],
-  IN_TRANSIT: ["OUT_FOR_DELIVERY", "FAILED_DELIVERY"],
+  // DELIVERED straight from In Transit: outside couriers (e.g. a replacement sent by hand-booked
+  // courier) report no "out for delivery" step — the API accepts any forward move
+  IN_TRANSIT: ["OUT_FOR_DELIVERY", "DELIVERED", "FAILED_DELIVERY"],
   OUT_FOR_DELIVERY: ["DELIVERED", "FAILED_DELIVERY"],
   FAILED_DELIVERY: ["OUT_FOR_DELIVERY"],
   DELIVERED: [],

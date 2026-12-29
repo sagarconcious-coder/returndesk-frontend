@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import DashboardLayout from "../../../components/ui/DashboardLayout";
+import StatusHistory, { DEALER_HISTORY_LABELS } from "../../../components/ui/StatusHistory";
 import {
   getRmaById,
   cancelRma,
@@ -388,32 +389,7 @@ export default function RmaDetailPage() {
           )}
 
           {/* Status History */}
-          {tab === "Status History" && (
-            <div className={styles.timeline}>
-              {(rma.status_history || []).map((item, i) => (
-                <div key={i} className={styles.timelineItem}>
-                  <div className={styles.dot}>
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                  </div>
-                  <div className={styles.timelineContent}>
-                    <div className={styles.tDate}>{item.date}</div>
-                    <div className={styles.tStatus}>{item.status}</div>
-                    <div className={styles.tDesc}>{item.description}</div>
-                    <div className={styles.tBy}>By: {item.by}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          {tab === "Status History" && <StatusHistory history={rma.status_history || []} styles={styles} labels={DEALER_HISTORY_LABELS} />}
 
           {/* Shipments */}
           {tab === "Shipments" && (

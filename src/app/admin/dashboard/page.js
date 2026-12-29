@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import DashboardLayout from "../../../components/ui/DashboardLayout";
 import { useDialog } from "../../../components/ui/DialogProvider";
+import RecordReplacementDialog from "../../../components/ui/RecordReplacementDialog";
 import ADMIN_NAV, { ADMIN_PAGE_TITLES } from "../../../components/ui/adminNav";
 import {
   getAdminDashboardStats,
@@ -108,6 +109,14 @@ const canRecordReplacement = (r) =>
 
 export default function AdminDashboardPage() {
   const { prompt, confirm } = useDialog();
+  // Record Replacement form → { replacement_serial, courier_name, tracking_number, already_delivered } | null
+  const [replacementAsk, setReplacementAsk] = useState(null);
+  const askReplacement = (rmaNumber, faultySerial) =>
+    new Promise((resolve) => setReplacementAsk({ rmaNumber, faultySerial, resolve }));
+  const closeReplacementAsk = (result) => {
+    replacementAsk?.resolve(result);
+    setReplacementAsk(null);
+  };
   const [stats, setStats] = useState(null);
   const [recentRmas, setRecentRmas] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -175,22 +184,19 @@ export default function AdminDashboardPage() {
   };
 
 
-  // Same flow as "Record Replacement Sent" on the RMA page: serial, then a confirm
+  // Same flow as "Record Replacement Sent" on the RMA page: the form, then a confirm
   const handleRecordReplacement = async (r) => {
-    const serial = await prompt({
-      title: `Record replacement for ${r.rma_number}`,
-      label: `Serial number of the charger already sent in place of ${r.serial_number}`,
-      placeholder: "e.g. CC5825BAGIB0100245",
-      required: true,
-      confirmLabel: "Continue",
-    });
-    if (serial === null) return;
-    const replacementSerial = serial.trim();
+    const details = await askReplacement(r.rma_number, r.serial_number);
+    if (!details) return;
+    const replacementSerial = details.replacement_serial;
+    const how = details.already_delivered
+      ? "It will be recorded as delivered."
+      : `It will show as In Transit with ${details.courier_name}${details.tracking_number ? ` (${details.tracking_number})` : ""} — mark it Delivered from Shipments when it arrives.`;
     const ok = await confirm({
       title: `Record ${replacementSerial} as the replacement?`,
       message:
         `${replacementSerial} will be registered with ${r.serial_number}'s warranty, and ${r.serial_number} ` +
-        "can no longer get new RMAs. This can't be undone from here.",
+        `can no longer get new RMAs. ${how} This can't be undone from here.`,
       confirmLabel: "Record Replacement",
     });
     if (!ok) return;
@@ -198,8 +204,8 @@ export default function AdminDashboardPage() {
     setActionError("");
     setActionMessage("");
     try {
-      await recordManualReplacement(r.id, replacementSerial);
-      setActionMessage(`${r.rma_number}: replacement ${replacementSerial} recorded for ${r.serial_number}.`);
+      await recordManualReplacement(r.id, details);
+      setActionMessage(`${r.rma_number}: replacement ${replacementSerial} ${details.already_delivered ? "recorded as delivered" : "recorded as in transit — mark it Delivered from Shipments when it arrives"}.`);
       loadRecentRmas();
       loadStats();
     } catch (err) {
@@ -426,6 +432,14 @@ export default function AdminDashboardPage() {
           )}
         </div>
       </div>
+      {replacementAsk && (
+        <RecordReplacementDialog
+          rmaNumber={replacementAsk.rmaNumber}
+          faultySerial={replacementAsk.faultySerial}
+          onCancel={() => closeReplacementAsk(null)}
+          onSubmit={closeReplacementAsk}
+        />
+      )}
     </DashboardLayout>
   );
 }

@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import DashboardLayout from "../../../../components/ui/DashboardLayout";
+import StatusHistory from "../../../../components/ui/StatusHistory";
 import { useDialog } from "../../../../components/ui/DialogProvider";
+import RecordReplacementDialog from "../../../../components/ui/RecordReplacementDialog";
 import ADMIN_NAV, { ADMIN_PAGE_TITLES } from "../../../../components/ui/adminNav";
 import {
   getAdminRmaById,
@@ -67,6 +69,14 @@ export default function AdminRmaDetailPage() {
   const { id } = useParams();
   const router = useRouter();
   const { prompt, confirm } = useDialog();
+  // Record Replacement form → { replacement_serial, courier_name, tracking_number, already_delivered } | null
+  const [replacementAsk, setReplacementAsk] = useState(null);
+  const askReplacement = (rmaNumber, faultySerial) =>
+    new Promise((resolve) => setReplacementAsk({ rmaNumber, faultySerial, resolve }));
+  const closeReplacementAsk = (result) => {
+    replacementAsk?.resolve(result);
+    setReplacementAsk(null);
+  };
   const [rma, setRma] = useState(null);
   const [tab, setTab] = useState("Details");
   const [loading, setLoading] = useState(true);
@@ -332,23 +342,20 @@ export default function AdminRmaDetailPage() {
     }
   };
 
-  // A replacement already sent outside the system (handed over, or dispatched without a
-  // booking here): record its serial so it's tracked like any other replacement
+  // A replacement sent outside the system (outside courier, or handed over): record its
+  // serial + courier so it's tracked like any other replacement
   const handleRecordManualReplacement = async () => {
-    const serial = await prompt({
-      title: "Record replacement sent",
-      label: `Serial number of the charger already sent in place of ${rma.serial_number}`,
-      placeholder: "e.g. CC5825BAGIB0100245",
-      required: true,
-      confirmLabel: "Continue",
-    });
-    if (serial === null) return;
-    const replacementSerial = serial.trim();
+    const details = await askReplacement(rma.rma_number, rma.serial_number);
+    if (!details) return;
+    const replacementSerial = details.replacement_serial;
+    const how = details.already_delivered
+      ? "It will be recorded as delivered."
+      : `It will show as In Transit with ${details.courier_name}${details.tracking_number ? ` (${details.tracking_number})` : ""} — mark it Delivered from Shipments when it arrives.`;
     const ok = await confirm({
       title: `Record ${replacementSerial} as the replacement?`,
       message:
         `${replacementSerial} will be registered with ${rma.serial_number}'s warranty, and ${rma.serial_number} ` +
-        "can no longer get new RMAs. This can't be undone from here.",
+        `can no longer get new RMAs. ${how} This can't be undone from here.`,
       confirmLabel: "Record Replacement",
     });
     if (!ok) return;
@@ -356,8 +363,8 @@ export default function AdminRmaDetailPage() {
     setActionError("");
     setActionMessage("");
     try {
-      await recordManualReplacement(rma.id || id, replacementSerial);
-      setActionMessage(`Replacement ${replacementSerial} recorded for ${rma.serial_number}.`);
+      await recordManualReplacement(rma.id || id, details);
+      setActionMessage(`Replacement ${replacementSerial} for ${rma.serial_number} ${details.already_delivered ? "recorded as delivered" : "recorded as in transit — mark it Delivered from Shipments when it arrives"}.`);
       load();
     } catch (err) {
       setActionError(err.message);
@@ -939,32 +946,7 @@ export default function AdminRmaDetailPage() {
                   </>
                 )}
 
-                {tab === "Status History" && (
-                  <div className={styles.timeline}>
-                    {(rma.status_history || []).map((item, i) => (
-                      <div key={i} className={styles.timelineItem}>
-                        <div className={styles.dot}>
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <polyline points="20 6 9 17 4 12" />
-                          </svg>
-                        </div>
-                        <div className={styles.timelineContent}>
-                          <div className={styles.tDate}>{item.date}</div>
-                          <div className={styles.tStatus}>{item.status}</div>
-                          <div className={styles.tDesc}>{item.description}</div>
-                          <div className={styles.tBy}>By: {item.by}</div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                {tab === "Status History" && <StatusHistory history={rma.status_history || []} styles={styles} />}
 
                 {tab === "Shipments" &&
                   (!rma.shipments || rma.shipments.length === 0 ? (
@@ -1300,6 +1282,14 @@ export default function AdminRmaDetailPage() {
             </div>
           );
         })()
+      )}
+      {replacementAsk && (
+        <RecordReplacementDialog
+          rmaNumber={replacementAsk.rmaNumber}
+          faultySerial={replacementAsk.faultySerial}
+          onCancel={() => closeReplacementAsk(null)}
+          onSubmit={closeReplacementAsk}
+        />
       )}
     </DashboardLayout>
   );

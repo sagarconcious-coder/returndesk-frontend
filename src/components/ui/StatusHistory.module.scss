@@ -1,0 +1,38 @@
+// Two-part status history: Dealer → Aeidth | Aeidth → Dealer (stacked on narrow screens)
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+
+  @media (max-width: 768px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.part {
+  min-width: 0;
+
+  & + & {
+    border-left: 1px solid var(--border);
+
+    @media (max-width: 768px) {
+      border-left: none;
+      border-top: 1px solid var(--border);
+    }
+  }
+}
+
+.heading {
+  padding: 1rem 1.25rem 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.empty {
+  padding: 1rem 1.25rem 1.25rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
