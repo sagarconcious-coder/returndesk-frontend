@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import DashboardLayout from "../../../components/ui/DashboardLayout";
 import StatusHistory, { DEALER_HISTORY_LABELS } from "../../../components/ui/StatusHistory";
+import CourierUpdate from "../../../components/ui/CourierUpdate";
 import {
   getRmaById,
   cancelRma,
@@ -434,6 +435,7 @@ export default function RmaDetailPage() {
                           >
                             {s.status}
                           </span>
+                          <CourierUpdate shipment={s} />
                         </td>
                         <td style={{ color: "var(--text-muted)" }}>{s.eta}</td>
                         <td>
@@ -481,11 +483,14 @@ export default function RmaDetailPage() {
                       </div>
                       <div className={styles.recordCardRow}>
                         <span className={styles.label}>Status</span>
-                        <span
-                          className={`${styles.badge} ${statusClass(s.status)}`}
-                        >
-                          {s.status}
-                        </span>
+                        <div style={{ textAlign: "right" }}>
+                          <span
+                            className={`${styles.badge} ${statusClass(s.status)}`}
+                          >
+                            {s.status}
+                          </span>
+                          <CourierUpdate shipment={s} />
+                        </div>
                       </div>
                       <div className={styles.recordCardRow}>
                         <span className={styles.label}>Delivered On</span>

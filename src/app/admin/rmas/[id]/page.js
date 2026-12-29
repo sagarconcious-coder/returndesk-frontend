@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import DashboardLayout from "../../../../components/ui/DashboardLayout";
 import StatusHistory from "../../../../components/ui/StatusHistory";
+import CourierUpdate from "../../../../components/ui/CourierUpdate";
 import { useDialog } from "../../../../components/ui/DialogProvider";
 import RecordReplacementDialog from "../../../../components/ui/RecordReplacementDialog";
 import ADMIN_NAV, { ADMIN_PAGE_TITLES } from "../../../../components/ui/adminNav";
@@ -984,6 +985,7 @@ export default function AdminRmaDetailPage() {
                               </td>
                               <td>
                                 <span className={`${styles.badge} ${statusClass(s.status)}`}>{s.status}</span>
+                                <CourierUpdate shipment={s} />
                               </td>
                               <td style={{ color: "var(--text-muted)" }}>{s.eta}</td>
                               <td>
@@ -1061,7 +1063,10 @@ export default function AdminRmaDetailPage() {
                             </div>
                             <div className={styles.recordCardRow}>
                               <span className={styles.label}>Status</span>
-                              <span className={`${styles.badge} ${statusClass(s.status)}`}>{s.status}</span>
+                              <div style={{ textAlign: "right" }}>
+                                <span className={`${styles.badge} ${statusClass(s.status)}`}>{s.status}</span>
+                                <CourierUpdate shipment={s} />
+                              </div>
                             </div>
                             <div className={styles.recordCardRow}>
                               <span className={styles.label}>Delivered On</span>
