@@ -217,11 +217,12 @@ export const rejectAdminDealer = (id, reason) =>
   });
 
 // ── Admin: RMAs ──────────────────────────────────────────────────
-export const getAdminRmas = (status = "", dealer_id, { limit } = {}) => {
+export const getAdminRmas = (status = "", dealer_id, { limit, search } = {}) => {
   const params = new URLSearchParams();
   if (status) params.set("status", status);
   if (dealer_id) params.set("dealer_id", dealer_id);
   if (limit) params.set("limit", String(limit));
+  if (search) params.set("search", search);
   const query = params.toString();
   return authRequest(`/admin/rmas${query ? `?${query}` : ""}`);
 };

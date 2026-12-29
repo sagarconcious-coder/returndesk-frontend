@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import DashboardLayout from "../../../components/ui/DashboardLayout";
+import SearchInput from "../../../components/ui/SearchInput";
+import ReplacementNote from "../../../components/ui/ReplacementNote";
 import { useDialog } from "../../../components/ui/DialogProvider";
 import ADMIN_NAV, { ADMIN_PAGE_TITLES } from "../../../components/ui/adminNav";
 import {
@@ -52,6 +54,8 @@ function statusClass(status) {
 export default function AdminRmasPage() {
   const { prompt } = useDialog();
   const [activeTab, setActiveTab] = useState("");
+  const [search, setSearch] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const [rmas, setRmas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -59,16 +63,36 @@ export default function AdminRmasPage() {
   const [actionError, setActionError] = useState("");
   const [actingId, setActingId] = useState(null);
 
+  // Reload with the current tab and search (after an approve / reject / retry)
   const load = () => {
     setLoading(true);
-    setError("");
-    getAdminRmas(activeTab)
-      .then((res) => setRmas(res.data || []))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+    setReloadKey((k) => k + 1);
   };
+  const selectTab = (value) => {
+    if (value === activeTab) return;
+    setLoading(true);
+    setActiveTab(value);
+  };
+  const applySearch = useCallback((text) => {
+    setLoading(true);
+    setSearch(text);
+  }, []);
 
-  useEffect(load, [activeTab]);
+  useEffect(() => {
+    // cancelled: a slow response for an older tab / search must not replace a newer one
+    let cancelled = false;
+    getAdminRmas(activeTab, undefined, { search })
+      .then((res) => {
+        if (cancelled) return;
+        setError("");
+        setRmas(res.data || []);
+      })
+      .catch((err) => !cancelled && setError(err.message))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, search, reloadKey]);
 
   const handleApprove = async (id) => {
     setActingId(id);
@@ -133,13 +157,20 @@ export default function AdminRmasPage() {
           </Link>
         </div>
 
+        <SearchInput
+          className={styles.formInput}
+          value={search}
+          onSearch={applySearch}
+          placeholder="Search serial, RMA no., tracking no., dealer or mobile…"
+        />
+
         <div className={styles.tabsWrap}>
           <div className={styles.tabs}>
             {TABS.map((t) => (
               <button
                 key={t.label}
                 className={`${styles.tab} ${activeTab === t.value ? styles.active : ""}`}
-                onClick={() => setActiveTab(t.value)}
+                onClick={() => selectTab(t.value)}
               >
                 {t.label}
               </button>
@@ -164,7 +195,7 @@ export default function AdminRmasPage() {
           ) : error ? (
             <div className={styles.empty}>{error}</div>
           ) : rmas.length === 0 ? (
-            <div className={styles.empty}>No RMAs found.</div>
+            <div className={styles.empty}>{search ? `No RMAs match "${search}".` : "No RMAs found."}</div>
           ) : (
             <>
               <table className={styles.table}>
@@ -188,8 +219,18 @@ export default function AdminRmasPage() {
                         </Link>
                       </td>
                       <td>{r.product}</td>
-                      <td className={styles.mono}>{r.serial_number}</td>
-                      <td className={styles.mono}>{r.contact_mobile || "—"}</td>
+                      <td className={styles.mono}>
+                        {r.serial_number}
+                        <ReplacementNote rma={r} />
+                      </td>
+                      <td>
+                        <span className={styles.mono}>{r.contact_mobile || "—"}</span>
+                        {r.dealer_name && (
+                          <div style={{ marginTop: "0.2rem", fontSize: "0.72rem", color: "var(--text-muted)" }}>
+                            {r.dealer_name}
+                          </div>
+                        )}
+                      </td>
                       <td>
                         <span className={`${styles.badge} ${statusClass(r.status)}`}>
                           {r.status}
@@ -276,8 +317,17 @@ export default function AdminRmasPage() {
                     </div>
                     <div className={styles.rmaCardRow}>
                       <span className={styles.rmaCardLabel}>Serial No.</span>
-                      <span className={styles.mono}>{r.serial_number}</span>
+                      <div className={styles.mono} style={{ textAlign: "right" }}>
+                        {r.serial_number}
+                        <ReplacementNote rma={r} />
+                      </div>
                     </div>
+                    {r.dealer_name && (
+                      <div className={styles.rmaCardRow}>
+                        <span className={styles.rmaCardLabel}>Dealer</span>
+                        <span>{r.dealer_name}</span>
+                      </div>
+                    )}
                     <div className={styles.rmaCardRow}>
                       <span className={styles.rmaCardLabel}>Contact Mobile</span>
                       <span className={styles.mono}>{r.contact_mobile || "—"}</span>

@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import DashboardLayout from "../../components/ui/DashboardLayout";
+import SearchInput from "../../components/ui/SearchInput";
+import ReplacementNote from "../../components/ui/ReplacementNote";
 import { getMyRmas } from "../../components/lib/api";
 import styles from "./page.module.scss";
 
@@ -38,16 +40,31 @@ function statusClass(status) {
 
 export default function MyRmasPage() {
   const [activeTab, setActiveTab] = useState("All");
+  const [search, setSearch] = useState("");
   const [rmas, setRmas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    getMyRmas()
-      .then((res) => setRmas(res.data || []))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+  const applySearch = useCallback((text) => {
+    setLoading(true);
+    setSearch(text);
   }, []);
+
+  useEffect(() => {
+    // cancelled: a slow response for an older search must not replace a newer one
+    let cancelled = false;
+    getMyRmas(search ? `?search=${encodeURIComponent(search)}` : "")
+      .then((res) => {
+        if (cancelled) return;
+        setError("");
+        setRmas(res.data || []);
+      })
+      .catch((err) => !cancelled && setError(err.message))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [search]);
 
   const filtered =
     activeTab === "All"
@@ -82,6 +99,13 @@ export default function MyRmasPage() {
           </Link>
         </div>
 
+        <SearchInput
+          className={styles.formInput}
+          value={search}
+          onSearch={applySearch}
+          placeholder="Search serial, RMA no. or tracking no.…"
+        />
+
         <div className={styles.tabsWrap}>
           <div className={styles.tabs}>
             {TABS.map((t) => (
@@ -102,7 +126,7 @@ export default function MyRmasPage() {
           ) : error ? (
             <div className={styles.empty}>{error}</div>
           ) : filtered.length === 0 ? (
-            <div className={styles.empty}>No RMAs found.</div>
+            <div className={styles.empty}>{search ? `No RMAs match "${search}".` : "No RMAs found."}</div>
           ) : (
             <>
               <table className={styles.table}>
@@ -128,7 +152,10 @@ export default function MyRmasPage() {
                         </Link>
                       </td>
                       <td>{rma.product}</td>
-                      <td className={styles.mono}>{rma.serial_number}</td>
+                      <td className={styles.mono}>
+                        {rma.serial_number}
+                        <ReplacementNote rma={rma} />
+                      </td>
                       <td>
                         <span
                           className={`${styles.badge} ${statusClass(rma.status)}`}
@@ -175,7 +202,10 @@ export default function MyRmasPage() {
                     </div>
                     <div className={styles.rmaCardRow}>
                       <span className={styles.rmaCardLabel}>Serial No.</span>
-                      <span className={styles.mono}>{rma.serial_number}</span>
+                      <div className={styles.mono} style={{ textAlign: "right" }}>
+                        {rma.serial_number}
+                        <ReplacementNote rma={rma} />
+                      </div>
                     </div>
                     <div className={styles.rmaCardRow}>
                       <span className={styles.rmaCardLabel}>Created On</span>
