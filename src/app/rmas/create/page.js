@@ -380,7 +380,7 @@ export default function CreateRmaPage() {
   if (submitted) {
     return (
       <DashboardLayout>
-        <div className={styles.page}>
+        <div className={`${styles.page} ${styles.successPage}`}>
           <div className={styles.card}>
             <div className={styles.success}>
               <div className={styles.checkCircle}>

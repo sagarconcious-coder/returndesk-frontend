@@ -1,5 +1,13 @@
 .page { display: flex; flex-direction: column; gap: 1.25rem; max-width: 860px; }
 
+// Success screen: card centred in the content area
+.successPage {
+  max-width: 560px;
+  margin: 0 auto;
+  min-height: calc(100vh - 160px);
+  justify-content: center;
+}
+
 // Stepper
 .stepper {
   display: flex;
