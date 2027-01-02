@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import DashboardLayout from "../../../components/ui/DashboardLayout";
+import CourierLines from "../../../components/ui/CourierLines";
 import SearchInput from "../../../components/ui/SearchInput";
 import ReplacementNote from "../../../components/ui/ReplacementNote";
 import { useDialog } from "../../../components/ui/DialogProvider";
@@ -235,6 +236,7 @@ export default function AdminRmasPage() {
                         <span className={`${styles.badge} ${statusClass(r.status)}`}>
                           {r.status}
                         </span>
+                        <CourierLines updates={r.courier_updates} />
                       </td>
                       <td style={{ color: "var(--text-muted)" }}>{r.created_at}</td>
                       <td>
@@ -311,6 +313,7 @@ export default function AdminRmasPage() {
                         {r.status}
                       </span>
                     </div>
+                    <CourierLines updates={r.courier_updates} />
                     <div className={styles.rmaCardRow}>
                       <span className={styles.rmaCardLabel}>Product</span>
                       <span>{r.product}</span>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import DashboardLayout from "../../../components/ui/DashboardLayout";
+import CourierLines from "../../../components/ui/CourierLines";
 import { useDialog } from "../../../components/ui/DialogProvider";
 import RecordReplacementDialog from "../../../components/ui/RecordReplacementDialog";
 import ADMIN_NAV, { ADMIN_PAGE_TITLES } from "../../../components/ui/adminNav";
@@ -347,6 +348,7 @@ export default function AdminDashboardPage() {
                         <span className={`${styles.badge} ${statusClass(r.status)}`}>
                           {r.status}
                         </span>
+                        <CourierLines updates={r.courier_updates} />
                       </td>
                       <td data-label="Created On" style={{ color: "var(--text-muted)" }}>
                         {r.created_at}
