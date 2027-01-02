@@ -6,15 +6,13 @@ import { useRouter } from "next/navigation";
 import DashboardLayout from "../../../../components/ui/DashboardLayout";
 import ADMIN_NAV, { ADMIN_PAGE_TITLES } from "../../../../components/ui/adminNav";
 import { createAdminRma, getAdminDealers } from "../../../../components/lib/api";
+import PickupAddressPicker from "../../../../components/ui/PickupAddressPicker";
 import {
-  ADDRESS_INPUT_PROPS,
-  PINCODE_INPUT_PROPS,
-  MOBILE_INPUT_PROPS,
-  addressProblems,
-  normalizeIndianMobile,
-} from "../../../../components/lib/address";
-import { StateSelect, CityOptions, PincodeHint } from "../../../../components/ui/AddressFields";
-import usePincodeAutofill from "../../../../components/hooks/usePincodeAutofill";
+  PICKUP_DEFAULTS,
+  pickupProblems,
+  pickupPayload,
+  hasPickupPin,
+} from "../../../../components/lib/pickupAddress";
 import styles from "../../../rmas/create/page.module.scss";
 
 // Same list as the dealer's RMA form
@@ -35,23 +33,8 @@ const EMPTY_FORM = {
   product_serial: "",
   issue_type: "",
   issue_description: "",
-  pickup_same_as_profile: true,
-  pickup_address_line1: "",
-  pickup_city: "",
-  pickup_state: "",
-  pickup_pincode: "",
-  pickup_phone: "",
+  ...PICKUP_DEFAULTS,
 };
-
-const pickupProblems = (form) => [
-  ...addressProblems({
-    address_line1: form.pickup_address_line1,
-    city: form.pickup_city,
-    state: form.pickup_state,
-    pincode: form.pickup_pincode,
-  }),
-  ...(normalizeIndianMobile(form.pickup_phone) ? [] : ["Contact mobile must be a valid 10-digit number"]),
-];
 
 const dealerLabel = (d) => `${d.business_name} — ${d.full_name}${d.mobile ? ` (${d.mobile})` : ""}`;
 
@@ -85,16 +68,6 @@ export default function AdminCreateRmaPage() {
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
-  const pincodeLookup = usePincodeAutofill({
-    getCity: () => form.pickup_city,
-    onFill: ({ state, city }) =>
-      setForm((f) => ({
-        ...f,
-        pickup_state: state,
-        ...(city !== undefined && { pickup_city: city }),
-      })),
-  });
-
   const pickupOk = form.pickup_same_as_profile || pickupProblems(form).length === 0;
   const canSubmit =
     !!form.dealer_id &&
@@ -110,20 +83,12 @@ export default function AdminCreateRmaPage() {
     setSubmitting(true);
     setError("");
     try {
-      const custom = !form.pickup_same_as_profile;
       const res = await createAdminRma({
         dealer_id: form.dealer_id,
         product_serial: form.product_serial.trim(),
         issue_type: form.issue_type,
         issue_description: form.issue_description.trim(),
-        pickup_same_as_profile: form.pickup_same_as_profile,
-        ...(custom && {
-          pickup_address_line1: form.pickup_address_line1.trim(),
-          pickup_city: form.pickup_city.trim(),
-          pickup_state: form.pickup_state,
-          pickup_pincode: form.pickup_pincode.trim(),
-          pickup_phone: normalizeIndianMobile(form.pickup_phone),
-        }),
+        ...pickupPayload(form),
       });
       router.push(`/admin/rmas/${res.data.rma_number}`);
     } catch (err) {
@@ -254,71 +219,10 @@ export default function AdminCreateRmaPage() {
               </label>
 
               {!form.pickup_same_as_profile && (
-                <div className={styles.formGrid} style={{ marginTop: "0.75rem" }}>
-                  <div className={styles.field}>
-                    <label>
-                      Address Line <span className={styles.req}>*</span>
-                    </label>
-                    <input
-                      className={styles.input}
-                      placeholder="Street, building, area"
-                      value={form.pickup_address_line1}
-                      {...ADDRESS_INPUT_PROPS}
-                      onChange={set("pickup_address_line1")}
-                    />
-                  </div>
-                  <div className={styles.field}>
-                    <label>
-                      Pincode <span className={styles.req}>*</span>
-                    </label>
-                    <input
-                      className={styles.input}
-                      placeholder="Pincode"
-                      value={form.pickup_pincode}
-                      {...PINCODE_INPUT_PROPS}
-                      onChange={(e) => {
-                        set("pickup_pincode")(e);
-                        pincodeLookup.onPincodeChange(e.target.value);
-                      }}
-                    />
-                    <PincodeHint status={pincodeLookup.status} />
-                  </div>
-                  <div className={styles.field}>
-                    <label>
-                      City <span className={styles.req}>*</span>
-                    </label>
-                    <input
-                      className={styles.input}
-                      placeholder="City"
-                      list="admin-pickup-city-options"
-                      value={form.pickup_city}
-                      onChange={set("pickup_city")}
-                    />
-                    <CityOptions id="admin-pickup-city-options" areas={pincodeLookup.areas} />
-                  </div>
-                  <div className={styles.field}>
-                    <label>
-                      State <span className={styles.req}>*</span>
-                    </label>
-                    <StateSelect className={styles.input} value={form.pickup_state} onChange={set("pickup_state")} />
-                  </div>
-                  <div className={styles.field}>
-                    <label>
-                      Contact Mobile <span className={styles.req}>*</span>
-                    </label>
-                    <input
-                      className={styles.input}
-                      type="tel"
-                      placeholder="Mobile of the person at this address"
-                      value={form.pickup_phone}
-                      {...MOBILE_INPUT_PROPS}
-                      onChange={set("pickup_phone")}
-                    />
-                  </div>
-                </div>
+                <PickupAddressPicker form={form} setForm={setForm} styles={styles} idPrefix="admin-pickup" />
               )}
               {!form.pickup_same_as_profile &&
-                (form.pickup_address_line1 || form.pickup_pincode || form.pickup_phone) &&
+                (hasPickupPin(form) || form.pickup_house || form.pickup_pincode || form.pickup_phone) &&
                 !pickupOk && (
                   <div className={styles.issueWarning} style={{ marginTop: "0.5rem" }}>
                     {pickupProblems(form).join(" · ")}

@@ -13,15 +13,15 @@ import {
 import { compressImage } from "../../../components/lib/compressImage";
 import { isTooLarge, tooLargeMessage, UPLOAD_LIMITS_TEXT } from "../../../components/lib/uploadLimits";
 import styles from "./page.module.scss";
+import PickupAddressPicker from "../../../components/ui/PickupAddressPicker";
 import {
-  ADDRESS_INPUT_PROPS,
-  PINCODE_INPUT_PROPS,
-  MOBILE_INPUT_PROPS,
-  addressProblems,
-  normalizeIndianMobile,
-} from "../../../components/lib/address";
-import { StateSelect, CityOptions, PincodeHint } from "../../../components/ui/AddressFields";
-import usePincodeAutofill from "../../../components/hooks/usePincodeAutofill";
+  PICKUP_DEFAULTS,
+  pickupProblems,
+  pickupPayload,
+  pickupSummary,
+  hasPickupPin,
+  mapLink,
+} from "../../../components/lib/pickupAddress";
 
 const STEPS = ["Product Info", "Attachments", "Review & Submit"];
 
@@ -35,18 +35,6 @@ const ISSUE_TYPES = [
   "Display issue",
   "Communication fault",
   "Other",
-];
-
-// A different pickup address (e.g. another shop's) needs that place's contact mobile —
-// the courier calls it for the pickup instead of the dealer
-const pickupProblems = (form) => [
-  ...addressProblems({
-    address_line1: form.pickup_address_line1,
-    city: form.pickup_city,
-    state: form.pickup_state,
-    pincode: form.pickup_pincode,
-  }),
-  ...(normalizeIndianMobile(form.pickup_phone) ? [] : ["Contact mobile must be a valid 10-digit number"]),
 ];
 
 function formatBytes(bytes) {
@@ -124,12 +112,9 @@ export default function CreateRmaPage() {
     warranty_expiry: "",
     issue_type: "",
     issue_description: "",
-    pickup_same_as_profile: true,
-    pickup_address_line1: "",
-    pickup_city: "",
-    pickup_state: "",
-    pickup_pincode: "",
-    pickup_phone: "",
+    // a different pickup address is picked on the map — it needs that place's contact mobile,
+    // whom the courier calls instead of the dealer
+    ...PICKUP_DEFAULTS,
   });
   const [files, setFiles] = useState([]);
   const [profileAddress, setProfileAddress] = useState(null);
@@ -221,16 +206,6 @@ export default function CreateRmaPage() {
   const set = (key) => (e) => {
     setForm((f) => ({ ...f, [key]: e.target.value }));
   };
-
-  const pincodeLookup = usePincodeAutofill({
-    getCity: () => form.pickup_city,
-    onFill: ({ state, city }) =>
-      setForm((f) => ({
-        ...f,
-        pickup_state: state,
-        ...(city !== undefined && { pickup_city: city }),
-      })),
-  });
 
   const handleScanned = (text) => {
     setForm((f) => ({ ...f, product_serial: text }));
@@ -333,7 +308,8 @@ export default function CreateRmaPage() {
         attachments.push({ file_name: name, key: upload.data.key, kind: "audio" });
       }
 
-      const res = await createRma({ ...form, attachments });
+      const { product_serial, issue_type, issue_description } = form;
+      const res = await createRma({ product_serial, issue_type, issue_description, ...pickupPayload(form), attachments });
       setRmaNumber(res.data?.rma_number || "");
       setSubmitted(true);
     } catch (err) {
@@ -353,12 +329,7 @@ export default function CreateRmaPage() {
       warranty_expiry: "",
       issue_type: "",
       issue_description: "",
-      pickup_same_as_profile: true,
-      pickup_address_line1: "",
-      pickup_city: "",
-      pickup_state: "",
-      pickup_pincode: "",
-      pickup_phone: "",
+      ...PICKUP_DEFAULTS,
     });
     setFiles([]);
     setAgreed(false);
@@ -626,75 +597,10 @@ export default function CreateRmaPage() {
                 </label>
 
                 {!form.pickup_same_as_profile && (
-                  <div className={styles.formGrid} style={{ marginTop: "0.75rem" }}>
-                    <div className={styles.field}>
-                      <label>
-                        Address Line <span className={styles.req}>*</span>
-                      </label>
-                      <input
-                        className={styles.input}
-                        placeholder="Street, building, area"
-                        value={form.pickup_address_line1}
-                        {...ADDRESS_INPUT_PROPS}
-                        onChange={set("pickup_address_line1")}
-                      />
-                    </div>
-                    <div className={styles.field}>
-                      <label>
-                        Pincode <span className={styles.req}>*</span>
-                      </label>
-                      <input
-                        className={styles.input}
-                        placeholder="Pincode"
-                        value={form.pickup_pincode}
-                        {...PINCODE_INPUT_PROPS}
-                        onChange={(e) => {
-                          set("pickup_pincode")(e);
-                          pincodeLookup.onPincodeChange(e.target.value);
-                        }}
-                      />
-                      <PincodeHint status={pincodeLookup.status} />
-                    </div>
-                    <div className={styles.field}>
-                      <label>
-                        City <span className={styles.req}>*</span>
-                      </label>
-                      <input
-                        className={styles.input}
-                        placeholder="City"
-                        list="pickup-city-options"
-                        value={form.pickup_city}
-                        onChange={set("pickup_city")}
-                      />
-                      <CityOptions id="pickup-city-options" areas={pincodeLookup.areas} />
-                    </div>
-                    <div className={styles.field}>
-                      <label>
-                        State <span className={styles.req}>*</span>
-                      </label>
-                      <StateSelect
-                        className={styles.input}
-                        value={form.pickup_state}
-                        onChange={set("pickup_state")}
-                      />
-                    </div>
-                    <div className={styles.field}>
-                      <label>
-                        Contact Mobile <span className={styles.req}>*</span>
-                      </label>
-                      <input
-                        className={styles.input}
-                        type="tel"
-                        placeholder="Mobile of the person at this address"
-                        value={form.pickup_phone}
-                        {...MOBILE_INPUT_PROPS}
-                        onChange={set("pickup_phone")}
-                      />
-                    </div>
-                  </div>
+                  <PickupAddressPicker form={form} setForm={setForm} styles={styles} idPrefix="pickup" />
                 )}
                 {!form.pickup_same_as_profile &&
-                  (form.pickup_address_line1 || form.pickup_pincode || form.pickup_phone) &&
+                  (hasPickupPin(form) || form.pickup_house || form.pickup_pincode || form.pickup_phone) &&
                   (() => {
                     const problems = pickupProblems(form);
                     return problems.length ? (
@@ -879,12 +785,17 @@ export default function CreateRmaPage() {
                         ? profileAddress
                           ? `${profileAddress.address_line1}, ${profileAddress.city}, ${profileAddress.state} ${profileAddress.pincode}`
                           : "Same as my registered address"
-                        : `${form.pickup_address_line1}, ${form.pickup_city}, ${form.pickup_state} ${form.pickup_pincode}`}
+                        : pickupSummary(form)}
                     </span>
                   </div>
                   {!form.pickup_same_as_profile && (
                     <div className={styles.reviewRow}>
-                      <span className={styles.value}>Contact mobile: {form.pickup_phone}</span>
+                      <span className={styles.value}>
+                        Contact mobile: {form.pickup_phone} ·{" "}
+                        <a href={mapLink(form.pickup_latitude, form.pickup_longitude)} target="_blank" rel="noreferrer">
+                          See pin on map
+                        </a>
+                      </span>
                     </div>
                   )}
                 </div>

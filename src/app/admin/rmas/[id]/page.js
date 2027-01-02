@@ -728,7 +728,9 @@ export default function AdminRmaDetailPage() {
                               marginTop: "0.2rem",
                             }}
                           >
-                            {rma.pickup_address.address_line1}, {rma.pickup_address.city}, {rma.pickup_address.state} -{" "}
+                            {rma.pickup_address.address_line1},{" "}
+                            {rma.pickup_address.landmark && `near ${rma.pickup_address.landmark}, `}
+                            {rma.pickup_address.city}, {rma.pickup_address.state} -{" "}
                             {rma.pickup_address.pincode}
                           </div>
                         )}
@@ -926,6 +928,24 @@ export default function AdminRmaDetailPage() {
                               .join(", ") || "—",
                           ],
                           ["Contact Mobile", rma.pickup_address.phone || "—"],
+                          // picked on the map (RMAs raised from now on, with a different pickup address)
+                          ...(rma.pickup_address.landmark ? [["Landmark", rma.pickup_address.landmark]] : []),
+                          ...(rma.pickup_address.latitude != null && rma.pickup_address.longitude != null
+                            ? [
+                                [
+                                  "Location",
+                                  <a
+                                    key="map"
+                                    href={`https://www.google.com/maps?q=${rma.pickup_address.latitude},${rma.pickup_address.longitude}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    style={{ color: "var(--primary)" }}
+                                  >
+                                    Open pin in Google Maps ↗
+                                  </a>,
+                                ],
+                              ]
+                            : []),
                           ["Dealer", rma.pickup_address.name || "—"],
                         ].map(([label, value]) => (
                           <div key={label} className={styles.detailRow}>
