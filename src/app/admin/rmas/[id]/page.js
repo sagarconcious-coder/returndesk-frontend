@@ -985,7 +985,7 @@ export default function AdminRmaDetailPage() {
                               </td>
                               <td>
                                 <span className={`${styles.badge} ${statusClass(s.status)}`}>{s.status}</span>
-                                <CourierUpdate shipment={s} />
+                                <CourierUpdate shipment={s} showReason />
                               </td>
                               <td style={{ color: "var(--text-muted)" }}>{s.eta}</td>
                               <td>
@@ -1065,7 +1065,7 @@ export default function AdminRmaDetailPage() {
                               <span className={styles.label}>Status</span>
                               <div style={{ textAlign: "right" }}>
                                 <span className={`${styles.badge} ${statusClass(s.status)}`}>{s.status}</span>
-                                <CourierUpdate shipment={s} />
+                                <CourierUpdate shipment={s} showReason />
                               </div>
                             </div>
                             <div className={styles.recordCardRow}>
